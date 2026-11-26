@@ -2,8 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/components.dart' show BillangBottomNav;
 import '../auth/onboarding.dart'
     show BillieArtwork, PrimaryButton, cream, ink, notice, teal;
+import '../home/home_screen.dart';
 
 const _gold = Color(0xFFFFBF29);
 const _mint = Color(0xFFDCEDE6);
@@ -20,12 +22,13 @@ class RoomSetup extends StatefulWidget {
 
 class _RoomSetupState extends State<RoomSetup> {
   final invite = TextEditingController();
-  List<Map<String, dynamic>> rooms = [];
-  List<Map<String, dynamic>> members = [];
+  List<dynamic> rooms = [];
+  List<dynamic> members = [];
   Map<String, dynamic>? room;
   bool busy = true;
   String? loadError;
   String? pendingRoom;
+  int tabIndex = 0;
 
   SupabaseClient get client => widget.client;
   String? get userId => client.auth.currentUser?.id;
@@ -57,12 +60,15 @@ class _RoomSetupState extends State<RoomSetup> {
       final active =
           available.where((row) => row['id'] == target).firstOrNull ??
           available.firstOrNull;
-      final roster = active == null
-          ? <Map<String, dynamic>>[]
-          : await client.rpc<List<Map<String, dynamic>>>(
+      final dynamic rawRoster = active == null
+          ? <dynamic>[]
+          : await client.rpc<dynamic>(
               'billang_roster',
               params: {'target_room': active['id']},
             );
+      final roster = (rawRoster as List<dynamic>)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
       if (!mounted) return;
       setState(() {
         rooms = available;
@@ -135,44 +141,63 @@ class _RoomSetupState extends State<RoomSetup> {
                 if (busy)
                   const LinearProgressIndicator(minHeight: 2, color: teal),
                 Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, bounds) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 26, 20, 18),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: (bounds.maxHeight - 44).clamp(
-                            0.0,
-                            double.infinity,
+                  child: room != null && loadError == null && tabIndex != 4
+                      ? switch (tabIndex) {
+                          0 => HomeScreen(client: client, room: room!),
+                          1 => const Center(
+                              child: Text('Bills screen coming soon'),
+                            ),
+                          2 => const Center(
+                              child: Text('Kuryente screen coming soon'),
+                            ),
+                          _ => const Center(
+                              child: Text('Paalala screen coming soon'),
+                            ),
+                        }
+                      : LayoutBuilder(
+                          builder: (context, bounds) => SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 26, 20, 18),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: (bounds.maxHeight - 44).clamp(
+                                  0.0,
+                                  double.infinity,
+                                ),
+                              ),
+                              child: IntrinsicHeight(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: loadError != null
+                                      ? [
+                                          Text(loadError!),
+                                          const SizedBox(height: 12),
+                                          PrimaryButton(
+                                            title: 'Try again',
+                                            onPressed:
+                                                busy ? null : () => load(),
+                                          ),
+                                        ]
+                                      : room != null
+                                      ? roomHome(room!)
+                                      : busy
+                                      ? [
+                                          const Center(
+                                            child: CircularProgressIndicator(),
+                                          ),
+                                        ]
+                                      : setup(),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: loadError != null
-                                ? [
-                                    Text(loadError!),
-                                    const SizedBox(height: 12),
-                                    PrimaryButton(
-                                      title: 'Try again',
-                                      onPressed: busy ? null : () => load(),
-                                    ),
-                                  ]
-                                : room != null
-                                ? roomHome(room!)
-                                : busy
-                                ? [
-                                    const Center(
-                                      child: CircularProgressIndicator(),
-                                    ),
-                                  ]
-                                : setup(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
-                if (room != null && loadError == null) const _RoomTabs(),
+                if (room != null && loadError == null)
+                  BillangBottomNav(
+                    currentIndex: tabIndex,
+                    onSelect: (index) => setState(() => tabIndex = index),
+                  ),
               ],
             ),
           ),
@@ -338,11 +363,11 @@ class _RoomSetupState extends State<RoomSetup> {
                 value: 'refresh',
                 child: Text('Refresh roommates'),
               ),
-              for (final other in rooms)
-                if (other['id'] != active['id'])
+              for (final rawOther in rooms)
+                if ((rawOther as Map<String, dynamic>)['id'] != active['id'])
                   PopupMenuItem(
-                    value: other['id'] as String,
-                    child: Text(other['name'] as String),
+                    value: rawOther['id'] as String,
+                    child: Text(rawOther['name'] as String),
                   ),
               const PopupMenuItem(value: 'logout', child: Text('Log out')),
             ],
@@ -446,9 +471,9 @@ class _RoomSetupState extends State<RoomSetup> {
           ),
         ],
       ),
-      for (final member in members) ...[
+      for (final rawMember in members) ...[
         const SizedBox(height: 8),
-        _memberRow(member, collector),
+        _memberRow(rawMember as Map<String, dynamic>, collector),
       ],
       if (remaining > 0) ...[
         const SizedBox(height: 8),
@@ -668,41 +693,6 @@ class _CardHeading extends StatelessWidget {
   );
 }
 
-class _RoomTabs extends StatelessWidget {
-  const _RoomTabs();
-
-  @override
-  Widget build(BuildContext context) => NavigationBar(
-    height: 64,
-    backgroundColor: _paper,
-    indicatorColor: _mint,
-    selectedIndex: 4,
-    destinations: const [
-      NavigationDestination(
-        icon: Icon(Icons.home_outlined),
-        label: 'Home',
-        enabled: false,
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.receipt_long_outlined),
-        label: 'Bills',
-        enabled: false,
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.bolt_outlined),
-        label: 'Kuryente',
-        enabled: false,
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.notifications_none),
-        label: 'Paalala',
-        enabled: false,
-      ),
-      NavigationDestination(icon: Icon(Icons.people_outline), label: 'Room'),
-    ],
-  );
-}
-
 class _CreateRoomDialog extends StatefulWidget {
   const _CreateRoomDialog();
 
@@ -711,60 +701,79 @@ class _CreateRoomDialog extends StatefulWidget {
 }
 
 class _CreateRoomDialogState extends State<_CreateRoomDialog> {
-  final form = GlobalKey<FormState>();
-  String name = '';
-  int? capacity;
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  int _capacity = 4;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: cream,
-    title: const Text('Create a room', style: _heading),
-    content: Form(
-      key: form,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('How many person in a room?', style: _label),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            decoration: const InputDecoration(
-              labelText: 'Maximum count per head',
-              helperText: 'You are belong. Maximum of 15.',
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop((
+      name: _nameController.text.trim(),
+      capacity: _capacity,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: _paper,
+      title: const Text(
+        'Create a room',
+        style: TextStyle(fontWeight: FontWeight.w900, color: ink),
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Room name',
+                hintText: 'Room 3B',
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Enter a room name' : null,
             ),
-            hint: const Text('Maximum count per head or more'),
-            items: [
-              for (var count = 2; count <= 15; count++)
-                DropdownMenuItem(value: count, child: Text('$count per head')),
-            ],
-            onChanged: (value) => capacity = value,
-            validator: (value) =>
-                value == null ? 'Choose a room size.' : null,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Room name'),
-            onChanged: (value) => name = value.trim(),
-            validator: (_) => name.isEmpty ? 'Enter a room name.' : null,
-          ),
-        ],
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int>(
+              initialValue: _capacity,
+              decoration: const InputDecoration(
+                labelText: 'Total people (including you)',
+              ),
+              items: [
+                for (var count = 2; count <= 15; count++)
+                  DropdownMenuItem(
+                    value: count,
+                    child: Text('$count people'),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _capacity = value);
+              },
+            ),
+          ],
+        ),
       ),
-    ),
-    scrollable: true,
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (form.currentState!.validate()) {
-            Navigator.pop(context, (name: name, capacity: capacity!));
-          }
-        },
-        child: const Text('Create room'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel', style: TextStyle(color: _muted)),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(backgroundColor: teal),
+          child: const Text('Create'),
+        ),
+      ],
+    );
+  }
 }
