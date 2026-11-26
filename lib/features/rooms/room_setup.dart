@@ -1,0 +1,770 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../auth/onboarding.dart'
+    show BillieArtwork, PrimaryButton, cream, ink, notice, teal;
+
+const _gold = Color(0xFFFFBF29);
+const _mint = Color(0xFFDCEDE6);
+const _paper = Color(0xFFFFFCF6);
+const _muted = Color(0xFF74665C);
+
+class RoomSetup extends StatefulWidget {
+  const RoomSetup({required this.client, super.key});
+  final SupabaseClient client;
+
+  @override
+  State<RoomSetup> createState() => _RoomSetupState();
+}
+
+class _RoomSetupState extends State<RoomSetup> {
+  final invite = TextEditingController();
+  List<Map<String, dynamic>> rooms = [];
+  List<Map<String, dynamic>> members = [];
+  Map<String, dynamic>? room;
+  bool busy = true;
+  String? loadError;
+  String? pendingRoom;
+
+  SupabaseClient get client => widget.client;
+  String? get userId => client.auth.currentUser?.id;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    invite.dispose();
+    super.dispose();
+  }
+
+  Future<void> load({
+    Future<String> Function()? action,
+    String? selected,
+  }) async {
+    setState(() => busy = true);
+    try {
+      if (action != null) pendingRoom = await action();
+      final available = await client
+          .from('rooms')
+          .select('id,name,collector_id,invite_code,capacity')
+          .order('name');
+      final target = selected ?? pendingRoom ?? room?['id'];
+      final active =
+          available.where((row) => row['id'] == target).firstOrNull ??
+          available.firstOrNull;
+      final roster = active == null
+          ? <Map<String, dynamic>>[]
+          : await client.rpc<List<Map<String, dynamic>>>(
+              'billang_roster',
+              params: {'target_room': active['id']},
+            );
+      if (!mounted) return;
+      setState(() {
+        rooms = available;
+        room = active;
+        members = roster;
+        pendingRoom = null;
+        loadError = null;
+      });
+    } on PostgrestException catch (error) {
+      if (mounted) reportError(error.message, action != null);
+    } catch (_) {
+      if (mounted) {
+        reportError(
+          'Could not load your room. Please try again.',
+          action != null,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void reportError(String message, bool mutation) {
+    if (mutation && pendingRoom == null) {
+      notice(context, message);
+    } else {
+      setState(() => loadError = message);
+    }
+  }
+
+  Future<void> createRoom() async {
+    final details = await showDialog<({String name, int capacity})>(
+      context: context,
+      builder: (_) => const _CreateRoomDialog(),
+    );
+    if (!mounted || details == null || busy) return;
+    await load(
+      action: () => client.rpc<String>(
+        'create_billang_room',
+        params: {'room_name': details.name, 'room_capacity': details.capacity},
+      ),
+    );
+  }
+
+  void joinRoom() {
+    if (busy) return;
+    final code = invite.text.trim().toUpperCase();
+    if (!RegExp(r'^BLG-[0-9A-F]{12}$').hasMatch(code)) {
+      notice(context, 'Enter the full invite code from your collector.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    load(
+      action: () =>
+          client.rpc<String>('join_billang_room', params: {'code': code}),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFFFE9AE),
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: ColoredBox(
+            color: cream,
+            child: Column(
+              children: [
+                if (busy)
+                  const LinearProgressIndicator(minHeight: 2, color: teal),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, bounds) => SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 26, 20, 18),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (bounds.maxHeight - 44).clamp(
+                            0.0,
+                            double.infinity,
+                          ),
+                        ),
+                        child: IntrinsicHeight(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: loadError != null
+                                ? [
+                                    Text(loadError!),
+                                    const SizedBox(height: 12),
+                                    PrimaryButton(
+                                      title: 'Try again',
+                                      onPressed: busy ? null : () => load(),
+                                    ),
+                                  ]
+                                : room != null
+                                ? roomHome(room!)
+                                : busy
+                                ? [
+                                    const Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  ]
+                                : setup(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (room != null && loadError == null) const _RoomTabs(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> setup() => [
+    Row(
+      children: [
+        for (var step = 0; step < 2; step++) ...[
+          if (step != 0) const SizedBox(width: 7),
+          Expanded(
+            child: Container(
+              height: 5,
+              decoration: BoxDecoration(
+                color: teal,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+    const SizedBox(height: 8),
+    const Text(
+      'Last Step · Room',
+      style: TextStyle(fontSize: 12, color: _muted),
+    ),
+    const SizedBox(height: 22),
+    const Text('Sino ang kasama mo\nsa room?', style: _heading),
+    const SizedBox(height: 8),
+    const Text(
+      'Start a new room, or join one your roommate already made. Each room has one collector.',
+      style: TextStyle(color: _muted),
+    ),
+    const SizedBox(height: 24),
+    _RoomCard(
+      raised: true,
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: busy ? null : createRoom,
+        child: const Padding(
+          padding: EdgeInsets.all(14),
+          child: Row(
+            children: [
+              _RoomIcon(icon: Icons.add, color: _gold),
+              SizedBox(width: 12),
+              Expanded(
+                child: _CardHeading(
+                  title: 'Create a room',
+                  subtitle: 'You collect from roommates and pay the landlord.',
+                  badge: 'You become the collector',
+                  badgeColor: Color(0xFFFFEDB9),
+                ),
+              ),
+              Icon(Icons.chevron_right, color: ink),
+            ],
+          ),
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    _RoomCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              _RoomIcon(icon: Icons.people_outline, color: _mint),
+              SizedBox(width: 12),
+              Expanded(
+                child: _CardHeading(
+                  title: 'Join with invite code',
+                  badge: 'You join as a roommate',
+                  badgeColor: _mint,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Invite code from your collector', style: _label),
+          const SizedBox(height: 5),
+          TextField(
+            controller: invite,
+            enabled: !busy,
+            onSubmitted: (_) => joinRoom(),
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2,
+            ),
+            decoration: const InputDecoration(
+              hintText: 'BLG-…',
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: teal),
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          PrimaryButton(title: 'Join room', onPressed: busy ? null : joinRoom),
+        ],
+      ),
+    ),
+    const Spacer(),
+    const SizedBox(height: 24),
+    Row(
+      children: [
+        const Icon(Icons.lock_outline, size: 16, color: _muted),
+        const SizedBox(width: 8),
+        const Expanded(
+          child: Text(
+            'Only people in your room can see its bills and receipts.',
+            style: TextStyle(color: _muted, fontSize: 12),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Log out',
+          onPressed: busy ? null : signOut,
+          icon: const Icon(Icons.logout, size: 20),
+        ),
+      ],
+    ),
+  ];
+
+  List<Widget> roomHome(Map<String, dynamic> active) {
+    final name = active['name'] as String;
+    final collector = active['collector_id'] as String;
+    final capacity = active['capacity'] as int;
+    final code = active['invite_code'] as String;
+    final isCollector = collector == userId;
+    final remaining = capacity - members.length;
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              isCollector ? '$name is ready!' : name,
+              style: _heading,
+            ),
+          ),
+          PopupMenuButton<String>(
+            enabled: !busy,
+            onSelected: (value) {
+              if (value == 'logout') {
+                signOut();
+              } else if (value == 'refresh') {
+                load();
+              } else {
+                load(selected: value);
+              }
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'refresh',
+                child: Text('Refresh roommates'),
+              ),
+              for (final other in rooms)
+                if (other['id'] != active['id'])
+                  PopupMenuItem(
+                    value: other['id'] as String,
+                    child: Text(other['name'] as String),
+                  ),
+              const PopupMenuItem(value: 'logout', child: Text('Log out')),
+            ],
+          ),
+        ],
+      ),
+      Text(
+        '${capacity - 1} roommate slots',
+        style: const TextStyle(color: _muted),
+      ),
+      const SizedBox(height: 14),
+      _RoomCard(
+        raised: true,
+        color: const Color(0xFFFFEAC0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const SizedBox(
+              width: 85,
+              height: 90,
+              child: BillieArtwork(small: true),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: _RoomCard(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'BILLIE SAYS',
+                      style: TextStyle(
+                        color: teal,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isCollector
+                          ? 'Share the code below. You’re the collector, so you’ll confirm payments.'
+                          : 'You’re in! Your collector will confirm payments for the room.',
+                      style: _label,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (isCollector) ...[
+        const SizedBox(height: 12),
+        _RoomCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('INVITE CODE', style: _label),
+              const SizedBox(height: 4),
+              SelectableText(
+                code,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => copy(code),
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('Copy code'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => share(name, code),
+                    icon: const Icon(Icons.ios_share, size: 17),
+                    label: const Text('Share to chat'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 16),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Roommates',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          ),
+          Text(
+            '${members.length} of $capacity joined',
+            style: const TextStyle(color: _muted),
+          ),
+        ],
+      ),
+      for (final member in members) ...[
+        const SizedBox(height: 8),
+        _memberRow(member, collector),
+      ],
+      if (remaining > 0) ...[
+        const SizedBox(height: 8),
+        _RoomCard(
+          child: Row(
+            children: [
+              const Icon(Icons.person_add_alt_1, color: _muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Waiting for $remaining more', style: _label),
+                    Text(
+                      isCollector
+                          ? 'Send them the code'
+                          : 'Your collector can invite them',
+                      style: const TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _memberRow(Map<String, dynamic> member, String collector) {
+    final id = member['member_id'];
+    final name = member['display_name'] as String;
+    final isCollector = id == collector;
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((word) => String.fromCharCode(word.runes.first).toUpperCase())
+        .join();
+    return _RoomCard(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: isCollector ? _gold : _mint,
+            foregroundColor: ink,
+            child: Text(initials),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(id == userId ? '$name (you)' : name, style: _label),
+                Text(
+                  isCollector ? 'Collector' : 'Roommate',
+                  style: const TextStyle(color: _muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          _Badge(
+            isCollector ? 'Collector' : '✓ Joined',
+            color: isCollector ? const Color(0xFFFFEDB9) : _mint,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> copy(
+    String code, {
+    String message = 'Invite code copied.',
+  }) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: code));
+      if (mounted) notice(context, message);
+    } catch (_) {
+      if (mounted) notice(context, 'Could not copy the invite code.');
+    }
+  }
+
+  Future<void> share(String name, String code) async {
+    final message = 'Join $name on Billang with invite code $code.';
+    try {
+      await const MethodChannel('billang/share')
+          .invokeMethod<void>('share', message);
+    } on MissingPluginException {
+      await copy(
+        message,
+        message: 'Invite copied. Paste it in your group chat.',
+      );
+    } on PlatformException {
+      if (mounted) {
+        notice(
+          context,
+          'Could not open sharing. You can copy the invite code.',
+        );
+      }
+    }
+  }
+
+  Future<void> signOut() async {
+    try {
+      await client.auth.signOut();
+    } catch (_) {
+      if (mounted) notice(context, 'Could not log out. Try again.');
+    }
+  }
+}
+
+const _heading = TextStyle(
+  fontSize: 27,
+  height: 1.1,
+  color: ink,
+  fontWeight: FontWeight.w900,
+);
+const _label = TextStyle(color: ink, fontWeight: FontWeight.w700);
+
+class _RoomCard extends StatelessWidget {
+  const _RoomCard({
+    required this.child,
+    this.raised = false,
+    this.color = _paper,
+    this.padding = const EdgeInsets.all(14),
+  });
+  final Widget child;
+  final bool raised;
+  final Color color;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: raised
+          ? const [BoxShadow(color: ink, offset: Offset(0, 3))]
+          : null,
+    ),
+    child: Material(
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: raised ? ink : const Color(0xFFB7A99F),
+          width: raised ? 1.6 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.text, {required this.color});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _RoomIcon extends StatelessWidget {
+  const _RoomIcon({required this.icon, required this.color});
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 48,
+    height: 48,
+    decoration: BoxDecoration(
+      color: color,
+      border: Border.all(color: ink),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, color: color == _mint ? teal : ink),
+  );
+}
+
+class _CardHeading extends StatelessWidget {
+  const _CardHeading({
+    required this.title,
+    this.subtitle,
+    required this.badge,
+    required this.badgeColor,
+  });
+  final String title;
+  final String? subtitle;
+  final String badge;
+  final Color badgeColor;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+      ),
+      if (subtitle != null)
+        Text(subtitle!, style: const TextStyle(fontSize: 12, color: _muted)),
+      const SizedBox(height: 4),
+      _Badge(badge, color: badgeColor),
+    ],
+  );
+}
+
+class _RoomTabs extends StatelessWidget {
+  const _RoomTabs();
+
+  @override
+  Widget build(BuildContext context) => NavigationBar(
+    height: 64,
+    backgroundColor: _paper,
+    indicatorColor: _mint,
+    selectedIndex: 4,
+    destinations: const [
+      NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        label: 'Home',
+        enabled: false,
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.receipt_long_outlined),
+        label: 'Bills',
+        enabled: false,
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.bolt_outlined),
+        label: 'Kuryente',
+        enabled: false,
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.notifications_none),
+        label: 'Paalala',
+        enabled: false,
+      ),
+      NavigationDestination(icon: Icon(Icons.people_outline), label: 'Room'),
+    ],
+  );
+}
+
+class _CreateRoomDialog extends StatefulWidget {
+  const _CreateRoomDialog();
+
+  @override
+  State<_CreateRoomDialog> createState() => _CreateRoomDialogState();
+}
+
+class _CreateRoomDialogState extends State<_CreateRoomDialog> {
+  final form = GlobalKey<FormState>();
+  String name = '';
+  int? capacity;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: cream,
+    title: const Text('Create a room', style: _heading),
+    content: Form(
+      key: form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('How many person in a room?', style: _label),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            decoration: const InputDecoration(
+              labelText: 'Maximum count per head',
+              helperText: 'You are belong. Maximum of 15.',
+            ),
+            hint: const Text('Maximum count per head or more'),
+            items: [
+              for (var count = 2; count <= 15; count++)
+                DropdownMenuItem(value: count, child: Text('$count per head')),
+            ],
+            onChanged: (value) => capacity = value,
+            validator: (value) =>
+                value == null ? 'Choose a room size.' : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            maxLength: 80,
+            decoration: const InputDecoration(labelText: 'Room name'),
+            onChanged: (value) => name = value.trim(),
+            validator: (_) => name.isEmpty ? 'Enter a room name.' : null,
+          ),
+        ],
+      ),
+    ),
+    scrollable: true,
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (form.currentState!.validate()) {
+            Navigator.pop(context, (name: name, capacity: capacity!));
+          }
+        },
+        child: const Text('Create room'),
+      ),
+    ],
+  );
+}
