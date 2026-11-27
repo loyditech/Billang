@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/app_theme.dart';
-import '../../core/components.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_helpers.dart';
+import '../../core/widgets/billang_widgets.dart';
+import '../../core/widgets/billie_artwork.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({

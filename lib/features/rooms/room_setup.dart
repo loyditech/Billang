@@ -1,16 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/components.dart' show BillangBottomNav;
-import '../auth/onboarding.dart'
-    show BillieArtwork, PrimaryButton, cream, ink, notice, teal;
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_helpers.dart';
+import '../../core/widgets/billang_bottom_nav.dart';
+import '../../core/widgets/billang_widgets.dart';
+import '../../core/widgets/billie_artwork.dart';
 import '../home/home_screen.dart';
-
-const _gold = Color(0xFFFFBF29);
-const _mint = Color(0xFFDCEDE6);
-const _paper = Color(0xFFFFFCF6);
-const _muted = Color(0xFF74665C);
 
 class RoomSetup extends StatefulWidget {
   const RoomSetup({required this.client, super.key});
@@ -93,7 +90,7 @@ class _RoomSetupState extends State<RoomSetup> {
 
   void reportError(String message, bool mutation) {
     if (mutation && pendingRoom == null) {
-      notice(context, message);
+      showBillangNotice(context, message);
     } else {
       setState(() => loadError = message);
     }
@@ -117,7 +114,7 @@ class _RoomSetupState extends State<RoomSetup> {
     if (busy) return;
     final code = invite.text.trim().toUpperCase();
     if (!RegExp(r'^BLG-[0-9A-F]{12}$').hasMatch(code)) {
-      notice(context, 'Enter the full invite code from your collector.');
+      showBillangNotice(context, 'Enter the full invite code from your collector.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -135,11 +132,14 @@ class _RoomSetupState extends State<RoomSetup> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: ColoredBox(
-            color: cream,
+            color: BillangColors.cream,
             child: Column(
               children: [
                 if (busy)
-                  const LinearProgressIndicator(minHeight: 2, color: teal),
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    color: BillangColors.teal,
+                  ),
                 Expanded(
                   child: room != null && loadError == null && tabIndex != 4
                       ? switch (tabIndex) {
@@ -172,8 +172,8 @@ class _RoomSetupState extends State<RoomSetup> {
                                       ? [
                                           Text(loadError!),
                                           const SizedBox(height: 12),
-                                          PrimaryButton(
-                                            title: 'Try again',
+                                          BillangButton(
+                                            label: 'Try again',
                                             onPressed:
                                                 busy ? null : () => load(),
                                           ),
@@ -215,7 +215,7 @@ class _RoomSetupState extends State<RoomSetup> {
             child: Container(
               height: 5,
               decoration: BoxDecoration(
-                color: teal,
+                color: BillangColors.teal,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -226,14 +226,14 @@ class _RoomSetupState extends State<RoomSetup> {
     const SizedBox(height: 8),
     const Text(
       'Last Step · Room',
-      style: TextStyle(fontSize: 12, color: _muted),
+      style: TextStyle(fontSize: 12, color: BillangColors.muted),
     ),
     const SizedBox(height: 22),
     const Text('Sino ang kasama mo\nsa room?', style: _heading),
     const SizedBox(height: 8),
     const Text(
       'Start a new room, or join one your roommate already made. Each room has one collector.',
-      style: TextStyle(color: _muted),
+      style: TextStyle(color: BillangColors.muted),
     ),
     const SizedBox(height: 24),
     _RoomCard(
@@ -246,7 +246,7 @@ class _RoomSetupState extends State<RoomSetup> {
           padding: EdgeInsets.all(14),
           child: Row(
             children: [
-              _RoomIcon(icon: Icons.add, color: _gold),
+              _RoomIcon(icon: Icons.add, color: BillangColors.gold),
               SizedBox(width: 12),
               Expanded(
                 child: _CardHeading(
@@ -256,7 +256,7 @@ class _RoomSetupState extends State<RoomSetup> {
                   badgeColor: Color(0xFFFFEDB9),
                 ),
               ),
-              Icon(Icons.chevron_right, color: ink),
+              Icon(Icons.chevron_right, color: BillangColors.ink),
             ],
           ),
         ),
@@ -269,13 +269,13 @@ class _RoomSetupState extends State<RoomSetup> {
         children: [
           const Row(
             children: [
-              _RoomIcon(icon: Icons.people_outline, color: _mint),
+              _RoomIcon(icon: Icons.people_outline, color: BillangColors.mint),
               SizedBox(width: 12),
               Expanded(
                 child: _CardHeading(
                   title: 'Join with invite code',
                   badge: 'You join as a roommate',
-                  badgeColor: _mint,
+                  badgeColor: BillangColors.mint,
                 ),
               ),
             ],
@@ -300,13 +300,13 @@ class _RoomSetupState extends State<RoomSetup> {
                 vertical: 10,
               ),
               enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: teal),
+                borderSide: BorderSide(color: BillangColors.teal),
                 borderRadius: BorderRadius.all(Radius.circular(12)),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          PrimaryButton(title: 'Join room', onPressed: busy ? null : joinRoom),
+          BillangButton(label: 'Join room', onPressed: busy ? null : joinRoom),
         ],
       ),
     ),
@@ -314,12 +314,12 @@ class _RoomSetupState extends State<RoomSetup> {
     const SizedBox(height: 24),
     Row(
       children: [
-        const Icon(Icons.lock_outline, size: 16, color: _muted),
+        const Icon(Icons.lock_outline, size: 16, color: BillangColors.muted),
         const SizedBox(width: 8),
         const Expanded(
           child: Text(
             'Only people in your room can see its bills and receipts.',
-            style: TextStyle(color: _muted, fontSize: 12),
+            style: TextStyle(color: BillangColors.muted, fontSize: 12),
           ),
         ),
         IconButton(
@@ -376,7 +376,7 @@ class _RoomSetupState extends State<RoomSetup> {
       ),
       Text(
         '${capacity - 1} roommate slots',
-        style: const TextStyle(color: _muted),
+        style: const TextStyle(color: BillangColors.muted),
       ),
       const SizedBox(height: 14),
       _RoomCard(
@@ -388,7 +388,7 @@ class _RoomSetupState extends State<RoomSetup> {
             const SizedBox(
               width: 85,
               height: 90,
-              child: BillieArtwork(small: true),
+              child: BillieArtwork(),
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -400,7 +400,7 @@ class _RoomSetupState extends State<RoomSetup> {
                     const Text(
                       'BILLIE SAYS',
                       style: TextStyle(
-                        color: teal,
+                        color: BillangColors.teal,
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1,
@@ -467,7 +467,7 @@ class _RoomSetupState extends State<RoomSetup> {
           ),
           Text(
             '${members.length} of $capacity joined',
-            style: const TextStyle(color: _muted),
+            style: const TextStyle(color: BillangColors.muted),
           ),
         ],
       ),
@@ -480,7 +480,7 @@ class _RoomSetupState extends State<RoomSetup> {
         _RoomCard(
           child: Row(
             children: [
-              const Icon(Icons.person_add_alt_1, color: _muted),
+              const Icon(Icons.person_add_alt_1, color: BillangColors.muted),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -491,7 +491,10 @@ class _RoomSetupState extends State<RoomSetup> {
                       isCollector
                           ? 'Send them the code'
                           : 'Your collector can invite them',
-                      style: const TextStyle(color: _muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: BillangColors.muted,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -518,8 +521,8 @@ class _RoomSetupState extends State<RoomSetup> {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: isCollector ? _gold : _mint,
-            foregroundColor: ink,
+            backgroundColor: isCollector ? BillangColors.gold : BillangColors.mint,
+            foregroundColor: BillangColors.ink,
             child: Text(initials),
           ),
           const SizedBox(width: 10),
@@ -530,14 +533,17 @@ class _RoomSetupState extends State<RoomSetup> {
                 Text(id == userId ? '$name (you)' : name, style: _label),
                 Text(
                   isCollector ? 'Collector' : 'Roommate',
-                  style: const TextStyle(color: _muted, fontSize: 12),
+                  style: const TextStyle(
+                    color: BillangColors.muted,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
           ),
           _Badge(
             isCollector ? 'Collector' : '✓ Joined',
-            color: isCollector ? const Color(0xFFFFEDB9) : _mint,
+            color: isCollector ? const Color(0xFFFFEDB9) : BillangColors.mint,
           ),
         ],
       ),
@@ -550,9 +556,9 @@ class _RoomSetupState extends State<RoomSetup> {
   }) async {
     try {
       await Clipboard.setData(ClipboardData(text: code));
-      if (mounted) notice(context, message);
+      if (mounted) showBillangNotice(context, message);
     } catch (_) {
-      if (mounted) notice(context, 'Could not copy the invite code.');
+      if (mounted) showBillangNotice(context, 'Could not copy the invite code.');
     }
   }
 
@@ -568,7 +574,7 @@ class _RoomSetupState extends State<RoomSetup> {
       );
     } on PlatformException {
       if (mounted) {
-        notice(
+        showBillangNotice(
           context,
           'Could not open sharing. You can copy the invite code.',
         );
@@ -580,7 +586,7 @@ class _RoomSetupState extends State<RoomSetup> {
     try {
       await client.auth.signOut();
     } catch (_) {
-      if (mounted) notice(context, 'Could not log out. Try again.');
+      if (mounted) showBillangNotice(context, 'Could not log out. Try again.');
     }
   }
 }
@@ -588,16 +594,19 @@ class _RoomSetupState extends State<RoomSetup> {
 const _heading = TextStyle(
   fontSize: 27,
   height: 1.1,
-  color: ink,
+  color: BillangColors.ink,
   fontWeight: FontWeight.w900,
 );
-const _label = TextStyle(color: ink, fontWeight: FontWeight.w700);
+const _label = TextStyle(
+  color: BillangColors.ink,
+  fontWeight: FontWeight.w700,
+);
 
 class _RoomCard extends StatelessWidget {
   const _RoomCard({
     required this.child,
     this.raised = false,
-    this.color = _paper,
+    this.color = BillangColors.paper,
     this.padding = const EdgeInsets.all(14),
   });
   final Widget child;
@@ -610,7 +619,7 @@ class _RoomCard extends StatelessWidget {
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(18),
       boxShadow: raised
-          ? const [BoxShadow(color: ink, offset: Offset(0, 3))]
+          ? const [BoxShadow(color: BillangColors.ink, offset: Offset(0, 3))]
           : null,
     ),
     child: Material(
@@ -618,7 +627,7 @@ class _RoomCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: raised ? ink : const Color(0xFFB7A99F),
+          color: raised ? BillangColors.ink : const Color(0xFFB7A99F),
           width: raised ? 1.6 : 1,
         ),
       ),
@@ -658,10 +667,13 @@ class _RoomIcon extends StatelessWidget {
     height: 48,
     decoration: BoxDecoration(
       color: color,
-      border: Border.all(color: ink),
+      border: Border.all(color: BillangColors.ink),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Icon(icon, color: color == _mint ? teal : ink),
+    child: Icon(
+      icon,
+      color: color == BillangColors.mint ? BillangColors.teal : BillangColors.ink,
+    ),
   );
 }
 
@@ -686,7 +698,10 @@ class _CardHeading extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
       ),
       if (subtitle != null)
-        Text(subtitle!, style: const TextStyle(fontSize: 12, color: _muted)),
+        Text(
+          subtitle!,
+          style: const TextStyle(fontSize: 12, color: BillangColors.muted),
+        ),
       const SizedBox(height: 4),
       _Badge(badge, color: badgeColor),
     ],
@@ -722,10 +737,10 @@ class _CreateRoomDialogState extends State<_CreateRoomDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: _paper,
+      backgroundColor: BillangColors.paper,
       title: const Text(
         'Create a room',
-        style: TextStyle(fontWeight: FontWeight.w900, color: ink),
+        style: TextStyle(fontWeight: FontWeight.w900, color: BillangColors.ink),
       ),
       content: Form(
         key: _formKey,
@@ -766,11 +781,14 @@ class _CreateRoomDialogState extends State<_CreateRoomDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: _muted)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: BillangColors.muted),
+          ),
         ),
         FilledButton(
           onPressed: _submit,
-          style: FilledButton.styleFrom(backgroundColor: teal),
+          style: FilledButton.styleFrom(backgroundColor: BillangColors.teal),
           child: const Text('Create'),
         ),
       ],
