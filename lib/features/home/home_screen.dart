@@ -5,6 +5,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
 import '../../core/widgets/billie_artwork.dart';
+import '../bills/new_bill_screen.dart';
+
+typedef JsonMap = Map<String, dynamic>;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -14,7 +17,7 @@ class HomeScreen extends StatefulWidget {
   });
 
   final SupabaseClient client;
-  final Map<String, dynamic> room;
+  final JsonMap room;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -23,13 +26,40 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   String? _error;
+  String _roomId = '';
+
+  // Member summary values from DB
   num _totalOwed = 0;
   num _totalPending = 0;
-  List<dynamic> _bills = [];
+
+  // Collector summary values from DB
+  num _confirmedCollected = 0;
+  num _totalCycle = 0;
+  num _stillToCollect = 0;
+  num _pendingToReview = 0;
+
+  var _bills = <JsonMap>[];
 
   SupabaseClient get _client => widget.client;
   User? get _user => _client.auth.currentUser;
   bool get _isCollector => widget.room['collector_id'] == _user?.id;
+
+  /// Room ID can arrive under different keys depending on where the map
+  /// was built (rooms row, room_members row, or a nested join).
+  static String _extractRoomId(JsonMap room) {
+    final nested = room['rooms'];
+    final direct = room['id'] ??
+        room['room_id'] ??
+        (nested is Map ? nested['id'] : null);
+    return (direct ?? '').toString();
+  }
+
+  String get _roomName {
+    final nested = widget.room['rooms'];
+    final name = widget.room['name'] ?? (nested is Map ? nested['name'] : null);
+    final text = (name ?? '').toString().trim();
+    return text.isEmpty ? 'Your room' : text;
+  }
 
   String get _firstName {
     final raw =
@@ -50,13 +80,17 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _roomId = _extractRoomId(widget.room);
+    // Remove once you've confirmed which keys the room map carries.
+    debugPrint('HomeScreen room map: ${widget.room} -> roomId="$_roomId"');
     _fetchSummary();
   }
 
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.room['id'] != widget.room['id']) {
+    if (_extractRoomId(oldWidget.room) != _extractRoomId(widget.room)) {
+      _roomId = _extractRoomId(widget.room);
       _fetchSummary();
     }
   }
@@ -67,23 +101,136 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = null;
     });
     try {
+      // Fallback: look up the room from membership if the map had no ID.
+      if (_roomId.isEmpty && _user != null) {
+        final rows = await _client
+            .from('room_members')
+            .select('room_id')
+            .eq('user_id', _user!.id)
+            .limit(1);
+        if (rows.isNotEmpty && rows.first['room_id'] != null) {
+          _roomId = rows.first['room_id'].toString();
+        }
+      }
+
+      if (_roomId.isEmpty) {
+        throw const FormatException('No room found for this user.');
+      }
+
       final raw = await _client.rpc<dynamic>(
         'billang_home_summary',
-        params: {'target_room': widget.room['id']},
+        params: {'target_room': _roomId},
       );
       if (!mounted) return;
-      final data = Map<String, dynamic>.from(raw as Map);
-      final rawBills = data['bills'] as List<dynamic>? ?? [];
+      final data = JsonMap.from(raw as Map);
+      final rawBills = (data['bills'] as Iterable<dynamic>?) ?? <dynamic>[];
+      final parsedBills = rawBills
+          .map((item) => JsonMap.from(item as Map))
+          .toList();
+
+      num confirmedCollected = (data['confirmed_collected'] as num?) ?? 0;
+      num totalCycle = (data['total_cycle'] as num?) ?? 0;
+      num stillToCollect = (data['still_to_collect'] as num?) ?? 0;
+      num pendingToReview = (data['pending_to_review'] as num?) ?? 0;
+
+      try {
+        // Schema: bill_shares(share_amount, confirmed_amount),
+        //         bill_payments(amount, status) where status = 'pending'
+        //         means waiting for collector confirmation.
+        final dbBillsRaw = await _client
+            .from('bills')
+            .select(
+              'id, total_amount, paid_to_landlord_at, '
+              'bill_shares(share_amount, confirmed_amount), '
+              'bill_payments(amount, status)',
+            )
+            .eq('room_id', _roomId);
+
+        final dbById = <String, JsonMap>{};
+        for (final row in (dbBillsRaw as Iterable<dynamic>)) {
+          final map = JsonMap.from(row as Map);
+          dbById[map['id'].toString()] = map;
+        }
+
+        num calcCycle = 0;
+        num calcConfirmed = 0;
+        num calcPending = 0;
+
+        for (final bill in parsedBills) {
+          final id = bill['id']?.toString();
+          final dbBill = id != null ? dbById[id] : null;
+          final totalAmount = (bill['total_amount'] as num?) ??
+              (dbBill?['total_amount'] as num?) ??
+              0;
+
+          num billCollected = (bill['collected_amount'] as num?) ?? 0;
+          num billPending = (bill['room_pending_amount'] as num?) ?? 0;
+          int reviewCount = (bill['pending_review_count'] as int?) ?? 0;
+
+          if (dbBill != null) {
+            if (dbBill['bill_shares'] is Iterable<dynamic>) {
+              num sumConfirmed = 0;
+              for (final s in dbBill['bill_shares'] as Iterable<dynamic>) {
+                final shareMap = JsonMap.from(s as Map);
+                sumConfirmed += (shareMap['confirmed_amount'] as num?) ?? 0;
+              }
+              if (billCollected == 0) billCollected = sumConfirmed;
+            }
+
+            if (dbBill['bill_payments'] is Iterable<dynamic>) {
+              num sumPending = 0;
+              int countPending = 0;
+              for (final p in dbBill['bill_payments'] as Iterable<dynamic>) {
+                final payMap = JsonMap.from(p as Map);
+                if (payMap['status'] == 'pending') {
+                  sumPending += (payMap['amount'] as num?) ?? 0;
+                  countPending++;
+                }
+              }
+              if (billPending == 0) billPending = sumPending;
+              if (reviewCount == 0) reviewCount = countPending;
+            }
+          }
+
+          bill['total_amount'] = totalAmount;
+          bill['collected_amount'] = billCollected;
+          bill['room_pending_amount'] = billPending;
+          bill['pending_review_count'] = reviewCount;
+
+          if (bill['paid_to_landlord_at'] == null) {
+            calcCycle += totalAmount;
+            calcConfirmed += billCollected;
+            calcPending += billPending;
+          }
+        }
+
+        if (totalCycle == 0 && calcCycle > 0) {
+          totalCycle = calcCycle;
+          confirmedCollected = calcConfirmed;
+          pendingToReview = calcPending;
+          stillToCollect = (calcCycle - calcConfirmed).clamp(0, double.infinity);
+        }
+      } catch (e) {
+        // Fall back to RPC values if the direct table query is restricted.
+        debugPrint('Direct bills query failed, using RPC values: $e');
+      }
+
+      if (!mounted) return;
       setState(() {
         _totalOwed = (data['total_owed'] as num?) ?? 0;
         _totalPending = (data['total_pending'] as num?) ?? 0;
-        _bills = rawBills
-            .map((item) => Map<String, dynamic>.from(item as Map))
-            .toList();
+        _confirmedCollected = confirmedCollected;
+        _totalCycle = totalCycle;
+        _stillToCollect = stillToCollect;
+        _pendingToReview = pendingToReview;
+        _bills = parsedBills;
       });
     } on PostgrestException catch (e) {
       if (mounted) setState(() => _error = e.message);
-    } catch (_) {
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      debugPrint('_fetchSummary error: $e');
       if (mounted) {
         setState(() => _error = 'Could not load bills. Pull down to retry.');
       }
@@ -92,30 +239,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Map<String, dynamic>? get _urgentBill {
-    for (final rawBill in _bills) {
-      final bill = rawBill as Map<String, dynamic>;
-      final left = (bill['left_amount'] as num?) ?? 0;
-      final pending = (bill['pending_amount'] as num?) ?? 0;
-      final paidToLandlord = bill['paid_to_landlord_at'] != null;
-      if (!paidToLandlord && (left - pending) > 0) {
-        return bill;
-      }
-    }
-    return null;
-  }
-
-  Future<void> _openCreateBillSheet() async {
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: BillangColors.cream,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => _CreateBillSheet(
-        client: _client,
-        roomId: widget.room['id'] as String,
+  Future<void> _openCreateBillScreen() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => NewBillScreen(
+          client: _client,
+          room: widget.room,
+        ),
       ),
     );
     if (created == true) {
@@ -123,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _openRecordPaymentSheet(Map<String, dynamic> bill) async {
+  Future<void> _openRecordPaymentSheet(JsonMap bill) async {
     final left = (bill['left_amount'] as num?) ?? 0;
     final pending = (bill['pending_amount'] as num?) ?? 0;
     final recordable = left - pending;
@@ -181,6 +311,25 @@ class _HomeScreenState extends State<HomeScreen> {
     return _formatHeaderDate(dt);
   }
 
+  String _formatMonthDay(String isoDate) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final dt = DateTime.parse(isoDate);
+    return '${months[dt.month - 1]} ${dt.day}';
+  }
+
   int _daysUntil(String isoDate) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -190,8 +339,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final urgent = _urgentBill;
-
     return RefreshIndicator(
       color: BillangColors.teal,
       onRefresh: _fetchSummary,
@@ -215,7 +362,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${widget.room['name']} · ${_formatHeaderDate(DateTime.now())}',
+                      _isCollector
+                          ? '$_roomName · Collector · ${_formatHeaderDate(DateTime.now())}'
+                          : '$_roomName · ${_formatHeaderDate(DateTime.now())}',
                       style: const TextStyle(
                         fontSize: 13.5,
                         color: BillangColors.muted,
@@ -229,7 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: BillangColors.mint,
+                  color:
+                      _isCollector ? BillangColors.gold : BillangColors.mint,
                   shape: BoxShape.circle,
                   border: Border.all(color: BillangColors.ink, width: 2),
                 ),
@@ -246,98 +396,73 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          _BillieReminderCard(
-            urgentBill: urgent,
-            daysUntil:
-                urgent != null ? _daysUntil(urgent['due_date'] as String) : 0,
-            onRecordTap:
-                urgent != null ? () => _openRecordPaymentSheet(urgent) : null,
-          ),
+          _BillieReminderCard(isCollector: _isCollector),
           const SizedBox(height: 14),
-          BillangCard(
-            color: BillangColors.teal,
-            boldBorder: true,
-            raised: true,
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'You still owe',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+          if (_isCollector)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _SummaryStatCard(
+                      backgroundColor: const Color(0xFFDDEFEA),
+                      borderColor: const Color(0xFF4F9C92),
+                      titleColor: const Color(0xFF0F5E56),
+                      title: 'Confirmed collected',
+                      value: formatPeso(_confirmedCollected),
+                      subtitle: 'of ${formatPeso(_totalCycle)} this cycle',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  formatPeso(_totalOwed),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 38,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1,
-                    height: 1.1,
-                  ),
-                ),
-                if (_totalPending > 0) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(
-                          Icons.access_time_rounded,
-                          size: 15,
-                          color: Colors.white70,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          "${formatPeso(_totalPending)} is waiting for confirmation and isn't counted yet",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _SummaryStatCard(
+                      backgroundColor: const Color(0xFFFDEDBF),
+                      borderColor: const Color(0xFFF3B72C),
+                      titleColor: const Color(0xFF7A5600),
+                      title: 'Still to collect',
+                      value: formatPeso(_stillToCollect),
+                      subtitle: _pendingToReview > 0
+                          ? '${formatPeso(_pendingToReview)} pending, not counted'
+                          : 'No pending entries',
+                    ),
                   ),
                 ],
-              ],
+              ),
+            )
+          else
+            _OwedHeroCard(
+              owed: _totalOwed,
+              pending: _totalPending,
+              billCount: _bills.length,
             ),
-          ),
           const SizedBox(height: 22),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
-                child: Text(
-                  'Current bills',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.3,
-                  ),
+              const Text(
+                'Bills',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.3,
                 ),
               ),
               if (_isCollector)
                 FilledButton.icon(
-                  onPressed: _openCreateBillSheet,
+                  onPressed: _openCreateBillScreen,
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('New Bill'),
                   style: FilledButton.styleFrom(
                     backgroundColor: BillangColors.teal,
                     foregroundColor: Colors.white,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 36),
+                    side: const BorderSide(color: BillangColors.ink, width: 1.8),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     textStyle: const TextStyle(
                       fontSize: 13,
@@ -359,8 +484,10 @@ class _HomeScreenState extends State<HomeScreen> {
             BillangCard(
               child: Column(
                 children: [
-                  Text(_error!,
-                      style: const TextStyle(color: BillangColors.muted)),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: BillangColors.muted),
+                  ),
                   const SizedBox(height: 10),
                   BillangButton(
                     label: 'Retry',
@@ -381,12 +508,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           else
-            for (final rawBill in _bills) ...[
+            for (final bill in _bills) ...[
               _BillTile(
-                bill: rawBill as Map<String, dynamic>,
-                formattedDate: _formatShortDate(rawBill['due_date'] as String),
-                daysUntil: _daysUntil(rawBill['due_date'] as String),
-                onTap: () => _openRecordPaymentSheet(rawBill),
+                bill: bill,
+                isCollector: _isCollector,
+                formattedDueDate:
+                    _formatShortDate(bill['due_date'] as String),
+                formattedPaidDate: bill['paid_to_landlord_at'] != null
+                    ? _formatMonthDay(bill['paid_to_landlord_at'] as String)
+                    : _formatMonthDay(bill['due_date'] as String),
+                daysUntil: _daysUntil(bill['due_date'] as String),
+                onTap: () => _openRecordPaymentSheet(bill),
               ),
               const SizedBox(height: 10),
             ],
@@ -398,61 +530,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _BillieReminderCard extends StatelessWidget {
   const _BillieReminderCard({
-    required this.urgentBill,
-    required this.daysUntil,
-    required this.onRecordTap,
+    required this.isCollector,
   });
 
-  final Map<String, dynamic>? urgentBill;
-  final int daysUntil;
-  final VoidCallback? onRecordTap;
+  final bool isCollector;
 
   @override
   Widget build(BuildContext context) {
-    final bill = urgentBill;
-    final num toContribute = bill == null
-        ? 0
-        : ((bill['left_amount'] as num) - (bill['pending_amount'] as num));
-
-    final String message;
-    if (bill == null) {
-      message =
-          'Walang pending na bayarin! All your shares are settled or waiting for confirmation.';
-    } else {
-      final duePhrase = daysUntil < 0
-          ? 'is overdue by ${daysUntil.abs()} day${daysUntil.abs() == 1 ? '' : 's'}'
-          : daysUntil == 0
-              ? 'is due today'
-              : 'is due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
-      message =
-          '${bill['title']} $duePhrase. You still have ${formatPeso(toContribute)} to contribute.';
-    }
+    // Hardcoded placeholder strictly for Billie's speech bubble
+    final String message = isCollector
+        ? 'Collection is complete. Please pay the landlord and upload the receipt.'
+        : 'Keep track of your room bills and record your share before the due date.';
+    final String buttonLabel =
+        isCollector ? 'Pay landlord' : 'Check upcoming bills';
 
     return BillangCard(
       color: BillangColors.goldSoft,
       boldBorder: true,
       raised: true,
-      padding: const EdgeInsets.fromLTRB(10, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(8, 14, 14, 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           const SizedBox(
-            width: 112,
-            height: 158,
+            width: 108,
+            height: 152,
             child: BillieArtwork(
               pose: BilliePose.calendar,
               transparentBackground: true,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 2),
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: BillangColors.paper,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: BillangColors.ink, width: 2),
-              ),
+            child: _BillieSpeechBubble(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -469,21 +579,19 @@ class _BillieReminderCard extends StatelessWidget {
                   Text(
                     message,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w800,
                       height: 1.32,
                       color: BillangColors.ink,
                     ),
                   ),
-                  if (bill != null && onRecordTap != null) ...[
-                    const SizedBox(height: 12),
-                    BillangButton(
-                      label: 'Record ${formatPeso(toContribute)}',
-                      onPressed: onRecordTap,
-                      height: 40,
-                      fontSize: 14,
-                    ),
-                  ],
+                  const SizedBox(height: 12),
+                  BillangButton(
+                    label: buttonLabel,
+                    onPressed: () {},
+                    height: 40,
+                    fontSize: 14,
+                  ),
                 ],
               ),
             ),
@@ -494,16 +602,271 @@ class _BillieReminderCard extends StatelessWidget {
   }
 }
 
+class _BillieSpeechBubble extends StatelessWidget {
+  const _BillieSpeechBubble({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _SpeechBubblePainter(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 14, 16, 14),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _SpeechBubblePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tailWidth = 10.0;
+    const radius = 20.0;
+    const tailHeight = 18.0;
+
+    final left = tailWidth;
+    final right = size.width;
+    final top = 0.0;
+    final bottom = size.height;
+    final tailCenterY = (bottom - 34).clamp(radius + 14, bottom - radius - 10);
+
+    final path = Path()
+      ..moveTo(left + radius, top)
+      ..lineTo(right - radius, top)
+      ..arcToPoint(
+        Offset(right, top + radius),
+        radius: const Radius.circular(radius),
+      )
+      ..lineTo(right, bottom - radius)
+      ..arcToPoint(
+        Offset(right - radius, bottom),
+        radius: const Radius.circular(radius),
+      )
+      ..lineTo(left + radius, bottom)
+      ..arcToPoint(
+        Offset(left, bottom - radius),
+        radius: const Radius.circular(radius),
+      )
+      ..lineTo(left, tailCenterY + tailHeight / 2)
+      ..lineTo(0, tailCenterY)
+      ..lineTo(left, tailCenterY - tailHeight / 2)
+      ..lineTo(left, top + radius)
+      ..arcToPoint(
+        Offset(left + radius, top),
+        radius: const Radius.circular(radius),
+      )
+      ..close();
+
+    final fillPaint = Paint()
+      ..color = BillangColors.paper
+      ..style = PaintingStyle.fill;
+
+    final borderPaint = Paint()
+      ..color = BillangColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(path, fillPaint);
+    canvas.drawPath(path, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Collector stat card: tinted fill, same-hue border, hard bottom shadow.
+/// Hierarchy: coloured label (16) > ink value (32, heavy) > muted note (14).
+class _SummaryStatCard extends StatelessWidget {
+  const _SummaryStatCard({
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.titleColor,
+    required this.title,
+    required this.value,
+    required this.subtitle,
+  });
+
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color titleColor;
+  final String title;
+  final String value;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1.6),
+        boxShadow: [
+          BoxShadow(
+            color: borderColor,
+            offset: const Offset(0, 3),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: titleColor,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.6,
+                height: 1.15,
+                color: BillangColors.ink,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: BillangColors.muted,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Roommate hero card: full-width teal, ink border + hard shadow, white text.
+/// Hierarchy: label (17) > amount (52, heavy) > note (15) with status icon.
+class _OwedHeroCard extends StatelessWidget {
+  const _OwedHeroCard({
+    required this.owed,
+    required this.pending,
+    required this.billCount,
+  });
+
+  final num owed;
+  final num pending;
+  final int billCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPending = pending > 0;
+    final note = hasPending
+        ? "${formatPeso(pending)} is waiting for confirmation and isn't counted yet"
+        : 'Across $billCount bill${billCount == 1 ? '' : 's'}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: BillangColors.teal,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: BillangColors.ink, width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: BillangColors.ink,
+            offset: Offset(0, 3),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'You still owe',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Colors.white.withValues(alpha: 0.92),
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatPeso(owed),
+              style: const TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.8,
+                height: 1.1,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  hasPending
+                      ? Icons.access_time_rounded
+                      : Icons.receipt_long_rounded,
+                  size: 14,
+                  color: Colors.white.withValues(alpha: 0.92),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  note,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BillTile extends StatelessWidget {
   const _BillTile({
     required this.bill,
-    required this.formattedDate,
+    required this.isCollector,
+    required this.formattedDueDate,
+    required this.formattedPaidDate,
     required this.daysUntil,
     required this.onTap,
   });
 
-  final Map<String, dynamic> bill;
-  final String formattedDate;
+  final JsonMap bill;
+  final bool isCollector;
+  final String formattedDueDate;
+  final String formattedPaidDate;
   final int daysUntil;
   final VoidCallback onTap;
 
@@ -514,42 +877,107 @@ class _BillTile extends StatelessWidget {
     final share = (bill['share_amount'] as num?) ?? 0;
     final left = (bill['left_amount'] as num?) ?? 0;
     final pending = (bill['pending_amount'] as num?) ?? 0;
+    final totalAmount = (bill['total_amount'] as num?) ?? 0;
+    final collectedAmount = (bill['collected_amount'] as num?) ?? 0;
+    final roomPending = (bill['room_pending_amount'] as num?) ?? 0;
+    final pendingReviewCount = (bill['pending_review_count'] as int?) ?? 0;
     final paidToLandlord = bill['paid_to_landlord_at'] != null;
 
+    final String dueLabel = paidToLandlord
+        ? 'Paid $formattedPaidDate'
+        : daysUntil == 0
+            ? 'Due today'
+            : 'Due $formattedDueDate';
+
+    final String subtitleText;
+    final String rightAmountText;
     final StatusPill statusPill;
-    if (paidToLandlord) {
-      statusPill = const StatusPill(
-        label: 'Paid to landlord',
-        icon: Icons.check_rounded,
-        backgroundColor: BillangColors.teal,
-        foregroundColor: Colors.white,
-      );
-    } else if (pending > 0) {
-      statusPill = StatusPill(
-        label: '${formatPeso(pending)} pending',
-        icon: Icons.access_time_rounded,
-        backgroundColor: BillangColors.goldSoft,
-        foregroundColor: const Color(0xFF7A5600),
-      );
-    } else if (left <= 0) {
-      statusPill = const StatusPill(
-        label: 'Share settled',
-        icon: Icons.check_circle_outline_rounded,
-        backgroundColor: BillangColors.mint,
-        foregroundColor: BillangColors.teal,
-      );
+
+    if (isCollector) {
+      final String secondLine = paidToLandlord
+          ? 'receipt saved'
+          : pendingReviewCount > 0
+              ? '$pendingReviewCount to review'
+              : (totalAmount > 0 && collectedAmount >= totalAmount)
+                  ? 'collection complete'
+                  : '${formatPeso((totalAmount - collectedAmount).clamp(0, double.infinity))} left to collect';
+
+      subtitleText = '$dueLabel ·\n$secondLine';
+      rightAmountText = paidToLandlord
+          ? '${formatPeso(totalAmount)} / ${formatPeso(totalAmount)}'
+          : '${formatPeso(collectedAmount)} / ${formatPeso(totalAmount)}';
+
+      if (paidToLandlord) {
+        statusPill = const StatusPill(
+          label: 'Paid to landlord',
+          icon: Icons.check_rounded,
+          backgroundColor: BillangColors.teal,
+          foregroundColor: Colors.white,
+        );
+      } else if (roomPending > 0) {
+        statusPill = StatusPill(
+          label: 'Review ${formatPeso(roomPending)}',
+          icon: Icons.access_time_rounded,
+          backgroundColor: BillangColors.goldSoft,
+          foregroundColor: const Color(0xFF7A5600),
+        );
+      } else if (totalAmount > 0 && collectedAmount >= totalAmount) {
+        statusPill = const StatusPill(
+          label: 'Landlord not paid',
+          backgroundColor: BillangColors.gold,
+          foregroundColor: BillangColors.ink,
+        );
+      } else {
+        final dueText = daysUntil < 0
+            ? 'Overdue'
+            : daysUntil == 0
+                ? 'Due today'
+                : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
+        statusPill = StatusPill(
+          label: dueText,
+          icon: Icons.access_time_rounded,
+          backgroundColor: BillangColors.goldSoft,
+          foregroundColor: const Color(0xFF7A5600),
+        );
+      }
     } else {
-      final dueText = daysUntil < 0
-          ? 'Overdue'
-          : daysUntil == 0
-              ? 'Due today'
-              : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
-      statusPill = StatusPill(
-        label: dueText,
-        icon: Icons.access_time_rounded,
-        backgroundColor: BillangColors.goldSoft,
-        foregroundColor: const Color(0xFF7A5600),
-      );
+      subtitleText = '$dueLabel ·\nyour share ${formatPeso(share)}';
+      rightAmountText = '${formatPeso(paidToLandlord ? 0 : left)} left';
+
+      if (paidToLandlord) {
+        statusPill = const StatusPill(
+          label: 'Paid to landlord',
+          icon: Icons.check_rounded,
+          backgroundColor: BillangColors.teal,
+          foregroundColor: Colors.white,
+        );
+      } else if (pending > 0) {
+        statusPill = StatusPill(
+          label: '${formatPeso(pending)} pending',
+          icon: Icons.access_time_rounded,
+          backgroundColor: BillangColors.goldSoft,
+          foregroundColor: const Color(0xFF7A5600),
+        );
+      } else if (left <= 0) {
+        statusPill = const StatusPill(
+          label: 'Share settled',
+          icon: Icons.check_circle_outline_rounded,
+          backgroundColor: BillangColors.mint,
+          foregroundColor: BillangColors.teal,
+        );
+      } else {
+        final dueText = daysUntil < 0
+            ? 'Overdue'
+            : daysUntil == 0
+                ? 'Due today'
+                : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
+        statusPill = StatusPill(
+          label: dueText,
+          icon: Icons.access_time_rounded,
+          backgroundColor: BillangColors.goldSoft,
+          foregroundColor: const Color(0xFF7A5600),
+        );
+      }
     }
 
     return InkWell(
@@ -567,6 +995,8 @@ class _BillTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -574,7 +1004,7 @@ class _BillTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${paidToLandlord ? 'Paid' : 'Due'} $formattedDate ·\nyour share ${formatPeso(share)}',
+                    subtitleText,
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: BillangColors.muted,
@@ -589,157 +1019,15 @@ class _BillTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '${formatPeso(paidToLandlord ? 0 : left)} left',
+                  rightAmountText,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 15.5,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 6),
                 statusPill,
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CreateBillSheet extends StatefulWidget {
-  const _CreateBillSheet({required this.client, required this.roomId});
-
-  final SupabaseClient client;
-  final String roomId;
-
-  @override
-  State<_CreateBillSheet> createState() => _CreateBillSheetState();
-}
-
-class _CreateBillSheetState extends State<_CreateBillSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController(text: 'Electricity');
-  final _amountController = TextEditingController();
-  String _category = 'electricity';
-  DateTime _dueDate = DateTime.now().add(const Duration(days: 3));
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _amountController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
-    try {
-      await widget.client.rpc<dynamic>(
-        'create_billang_bill',
-        params: {
-          'target_room': widget.roomId,
-          'bill_category': _category,
-          'bill_title': _titleController.text.trim(),
-          'bill_total': num.parse(_amountController.text.trim()),
-          'bill_due_date': _dueDate.toIso8601String().split('T').first,
-        },
-      );
-      if (mounted) Navigator.of(context).pop(true);
-    } on PostgrestException catch (e) {
-      if (mounted) showBillangNotice(context, e.message);
-    } catch (_) {
-      if (mounted) showBillangNotice(context, 'Could not create bill.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Add a new bill',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Divided equally among everyone currently in the room.',
-              style: TextStyle(fontSize: 13, color: BillangColors.muted),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final item in [
-                  ('electricity', 'Electricity'),
-                  ('wifi', 'Wi-Fi'),
-                  ('water', 'Water'),
-                  ('other', 'Other'),
-                ])
-                  ChoiceChip(
-                    label: Text(item.$2),
-                    selected: _category == item.$1,
-                    selectedColor: BillangColors.mint,
-                    onSelected: (_) {
-                      setState(() {
-                        _category = item.$1;
-                        if (item.$1 != 'other') _titleController.text = item.$2;
-                      });
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(labelText: 'Bill name'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Enter a bill name' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Total bill amount (₱)',
-                hintText: '1000',
-              ),
-              validator: (v) {
-                final parsed = num.tryParse(v?.trim() ?? '');
-                if (parsed == null || parsed <= 0) return 'Enter a valid amount';
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _dueDate,
-                  firstDate: DateTime.now().subtract(const Duration(days: 30)),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                );
-                if (picked != null) setState(() => _dueDate = picked);
-              },
-              icon: const Icon(Icons.calendar_today_rounded, size: 16),
-              label: Text(
-                'Due date: ${_dueDate.toIso8601String().split('T').first}',
-              ),
-            ),
-            const SizedBox(height: 18),
-            BillangButton(
-              label: _saving ? 'Splitting bill…' : 'Create & split equally',
-              onPressed: _saving ? null : _submit,
             ),
           ],
         ),
@@ -757,7 +1045,7 @@ class _RecordPaymentSheet extends StatefulWidget {
   });
 
   final SupabaseClient client;
-  final Map<String, dynamic> bill;
+  final JsonMap bill;
   final num maxAmount;
   final bool isCollector;
 

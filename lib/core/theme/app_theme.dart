@@ -11,4 +11,11 @@ class BillangColors {
   static const paper = Color(0xFFFFFCF6);
   static const muted = Color(0xFF74665C);
   static const borderSoft = Color(0xFFE7DEC8);
+
+  // icons
+  static const electricityIcon = Color(0xFFFFBF29);
+  static const waterIcon = Color(0xFFA8DCF0);
+  static const wifiIcon = Color(0xFFD4C6F2);
+  static const otherIcon = Color(0xFFF6D5BC);
+  
 }

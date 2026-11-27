@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_theme.dart';
 
 /// Signature Billang card with optional thick ink border and hard drop shadow.
@@ -81,10 +82,7 @@ class BillangButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: TextStyle(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w800,
-          ),
+          textStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800),
         ),
         child: Text(label),
       ),
@@ -146,25 +144,25 @@ class CategoryBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (IconData icon, Color bg, Color fg) = switch (category) {
       'electricity' => (
-          Icons.bolt_rounded,
-          BillangColors.gold,
-          BillangColors.ink,
-        ),
+        Icons.bolt_rounded,
+        BillangColors.electricityIcon,
+        BillangColors.ink,
+      ),
       'wifi' => (
-          Icons.wifi_rounded,
-          BillangColors.cyan,
-          BillangColors.ink,
-        ),
+        Icons.wifi_rounded,
+        BillangColors.wifiIcon,
+        BillangColors.ink,
+      ),
       'water' => (
-          Icons.water_drop_outlined,
-          BillangColors.mint,
-          BillangColors.teal,
-        ),
+        Icons.water_drop_outlined,
+        BillangColors.waterIcon,
+        BillangColors.ink,
+      ),
       _ => (
-          Icons.receipt_long_rounded,
-          const Color(0xFFFFEDB9),
-          BillangColors.ink,
-        ),
+        Icons.receipt_long_rounded,
+        BillangColors.otherIcon,
+        BillangColors.ink,
+      ),
     };
 
     return Container(
