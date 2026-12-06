@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Signature Billang card with optional thick ink border and hard drop shadow.
 class BillangCard extends StatelessWidget {
   const BillangCard({
     required this.child,
@@ -10,6 +9,7 @@ class BillangCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.borderRadius = 20,
     this.boldBorder = false,
+    this.borderColor,
     this.raised = false,
     super.key,
   });
@@ -19,6 +19,7 @@ class BillangCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final bool boldBorder;
+  final Color? borderColor;
   final bool raised;
 
   @override
@@ -29,7 +30,9 @@ class BillangCard extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: boldBorder ? BillangColors.ink : BillangColors.borderSoft,
+          color:
+              borderColor ??
+              (boldBorder ? BillangColors.ink : BillangColors.borderSoft),
           width: boldBorder ? 2.2 : 1.2,
         ),
         boxShadow: raised
@@ -47,7 +50,6 @@ class BillangCard extends StatelessWidget {
   }
 }
 
-/// Primary action button used across auth, dialogs, and Billie's reminder card.
 class BillangButton extends StatelessWidget {
   const BillangButton({
     required this.label,
@@ -55,6 +57,8 @@ class BillangButton extends StatelessWidget {
     this.height = 48,
     this.fontSize = 15,
     this.compact = false,
+    this.backgroundColor = BillangColors.teal,
+    this.borderColor = BillangColors.ink,
     super.key,
   });
 
@@ -63,6 +67,8 @@ class BillangButton extends StatelessWidget {
   final double height;
   final double fontSize;
   final bool compact;
+  final Color backgroundColor;
+  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -72,12 +78,12 @@ class BillangButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: BillangColors.teal,
+          backgroundColor: backgroundColor,
           foregroundColor: Colors.white,
           padding: compact
               ? const EdgeInsets.symmetric(horizontal: 22)
               : const EdgeInsets.symmetric(horizontal: 16),
-          side: const BorderSide(color: BillangColors.ink, width: 2),
+          side: BorderSide(color: borderColor, width: 2),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -90,7 +96,6 @@ class BillangButton extends StatelessWidget {
   }
 }
 
-/// Reusable pill badge (e.g., "Due in 3 days", "₱100 pending", "Paid to landlord").
 class StatusPill extends StatelessWidget {
   const StatusPill({
     required this.label,
@@ -134,46 +139,36 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// Category icon box matching Electricity (gold), Wi-Fi (cyan), Water (mint).
 class CategoryBadge extends StatelessWidget {
-  const CategoryBadge({required this.category, super.key});
+  const CategoryBadge({
+    required this.category,
+    this.backgroundColor,
+    this.foregroundColor = BillangColors.ink,
+    super.key,
+  });
 
   final String category;
+  final Color? backgroundColor;
+  final Color foregroundColor;
 
   @override
   Widget build(BuildContext context) {
-    final (IconData icon, Color bg, Color fg) = switch (category) {
-      'electricity' => (
-        Icons.bolt_rounded,
-        BillangColors.electricityIcon,
-        BillangColors.ink,
-      ),
-      'wifi' => (
-        Icons.wifi_rounded,
-        BillangColors.wifiIcon,
-        BillangColors.ink,
-      ),
-      'water' => (
-        Icons.water_drop_outlined,
-        BillangColors.waterIcon,
-        BillangColors.ink,
-      ),
-      _ => (
-        Icons.receipt_long_rounded,
-        BillangColors.otherIcon,
-        BillangColors.ink,
-      ),
+    final (IconData icon, Color bg) = switch (category) {
+      'electricity' => (Icons.bolt_rounded, BillangColors.electricityIcon),
+      'wifi' => (Icons.wifi_rounded, BillangColors.wifiIcon),
+      'water' => (Icons.water_drop_outlined, BillangColors.waterIcon),
+      _ => (Icons.receipt_long_rounded, BillangColors.otherIcon),
     };
 
     return Container(
       width: 48,
       height: 48,
       decoration: BoxDecoration(
-        color: bg,
+        color: backgroundColor ?? bg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: BillangColors.ink, width: 1.6),
+        border: Border.all(color: foregroundColor, width: 1.6),
       ),
-      child: Icon(icon, color: fg, size: 24),
+      child: Icon(icon, color: foregroundColor, size: 24),
     );
   }
 }

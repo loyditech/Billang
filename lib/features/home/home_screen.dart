@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,6 +8,7 @@ import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
 import '../../core/widgets/billie_artwork.dart';
 import '../bills/new_bill_screen.dart';
+import '../bills/roommate_bill_screen.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
@@ -13,11 +16,15 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     required this.client,
     required this.room,
+    required this.onSelectTab,
+    this.billsOnly = false,
     super.key,
   });
 
   final SupabaseClient client;
   final JsonMap room;
+  final ValueChanged<int> onSelectTab;
+  final bool billsOnly;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -25,6 +32,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
+  late final Timer _refreshTimer;
+  int _request = 0;
+  bool _polling = false;
   String? _error;
   String _roomId = '';
 
@@ -48,9 +58,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// was built (rooms row, room_members row, or a nested join).
   static String _extractRoomId(JsonMap room) {
     final nested = room['rooms'];
-    final direct = room['id'] ??
-        room['room_id'] ??
-        (nested is Map ? nested['id'] : null);
+    final direct =
+        room['id'] ?? room['room_id'] ?? (nested is Map ? nested['id'] : null);
     return (direct ?? '').toString();
   }
 
@@ -81,6 +90,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _roomId = _extractRoomId(widget.room);
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!_polling &&
+          !_loading &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _polling = true;
+        _fetchSummary(silent: true).whenComplete(() => _polling = false);
+      }
+    });
     // Remove once you've confirmed which keys the room map carries.
     debugPrint('HomeScreen room map: ${widget.room} -> roomId="$_roomId"');
     _fetchSummary();
@@ -95,11 +113,20 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _fetchSummary() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _refreshTimer.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetchSummary({bool silent = false}) async {
+    final request = ++_request;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       // Fallback: look up the room from membership if the map had no ID.
       if (_roomId.isEmpty && _user != null) {
@@ -159,7 +186,8 @@ class _HomeScreenState extends State<HomeScreen> {
         for (final bill in parsedBills) {
           final id = bill['id']?.toString();
           final dbBill = id != null ? dbById[id] : null;
-          final totalAmount = (bill['total_amount'] as num?) ??
+          final totalAmount =
+              (bill['total_amount'] as num?) ??
               (dbBill?['total_amount'] as num?) ??
               0;
 
@@ -208,15 +236,47 @@ class _HomeScreenState extends State<HomeScreen> {
           totalCycle = calcCycle;
           confirmedCollected = calcConfirmed;
           pendingToReview = calcPending;
-          stillToCollect = (calcCycle - calcConfirmed).clamp(0, double.infinity);
+          stillToCollect = (calcCycle - calcConfirmed).clamp(
+            0,
+            double.infinity,
+          );
         }
       } catch (e) {
         // Fall back to RPC values if the direct table query is restricted.
         debugPrint('Direct bills query failed, using RPC values: $e');
       }
 
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
+      if (silent &&
+          _error == null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        for (final bill in parsedBills) {
+          final previous = _bills
+              .where((old) => old['id'] == bill['id'])
+              .firstOrNull;
+          if (_isCollector &&
+              (bill['pending_review_count'] ?? 0) >
+                  (previous?['pending_review_count'] ?? 0)) {
+            showBillangNotice(
+              context,
+              "New contribution for ${bill['title']}. Tap the bill to review.",
+            );
+            break;
+          }
+          if (!_isCollector &&
+              previous != null &&
+              (bill['confirmed_amount'] ?? 0) >
+                  (previous['confirmed_amount'] ?? 0)) {
+            showBillangNotice(
+              context,
+              "Your collector confirmed your contribution for ${bill['title']}.",
+            );
+            break;
+          }
+        }
+      }
       setState(() {
+        _error = null;
         _totalOwed = (data['total_owed'] as num?) ?? 0;
         _totalPending = (data['total_pending'] as num?) ?? 0;
         _confirmedCollected = confirmedCollected;
@@ -226,29 +286,141 @@ class _HomeScreenState extends State<HomeScreen> {
         _bills = parsedBills;
       });
     } on PostgrestException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted && request == _request && !silent) {
+        setState(() => _error = e.message);
+      }
     } on FormatException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted && request == _request && !silent) {
+        setState(() => _error = e.message);
+      }
     } catch (e) {
       debugPrint('_fetchSummary error: $e');
-      if (mounted) {
+      if (mounted && request == _request && !silent) {
         setState(() => _error = 'Could not load bills. Pull down to retry.');
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request && !silent) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _openCreateBillScreen() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => NewBillScreen(
-          client: _client,
-          room: widget.room,
-        ),
+        builder: (_) => NewBillScreen(client: _client, room: widget.room),
       ),
     );
     if (created == true) {
+      await _fetchSummary();
+    }
+  }
+
+  Future<void> _openBill(JsonMap bill) async {
+    if (_isCollector) {
+      if ((bill['pending_review_count'] ?? 0) > 0) {
+        await _reviewContributions(bill);
+      } else {
+        await _openRecordPaymentSheet(bill);
+      }
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RoommateBillScreen(
+          client: _client,
+          bill: bill,
+          room: widget.room,
+          dueLabel: 'Due ${_formatShortDate(bill['due_date'] as String)}',
+          onSelectTab: widget.onSelectTab,
+        ),
+      ),
+    );
+    if (mounted) await _fetchSummary();
+  }
+
+  Future<void> _reviewContributions(JsonMap bill) async {
+    try {
+      final rows = await _client
+          .from('bill_payments')
+          .select(
+            'id,user_id,amount,bill_payment_details(method,reference_number)',
+          )
+          .eq('bill_id', bill['id'])
+          .eq('status', 'pending')
+          .order('created_at');
+      final roster = await _client.rpc<List<JsonMap>>(
+        'billang_roster',
+        params: {'target_room': _roomId},
+      );
+      if (!mounted) return;
+      if (rows.isEmpty) {
+        showBillangNotice(
+          context,
+          'All contributions have already been reviewed.',
+        );
+        await _fetchSummary();
+        return;
+      }
+      final names = {
+        for (final member in roster)
+          member['member_id']: member['display_name'],
+      };
+      final payment = await showModalBottomSheet<JsonMap>(
+        context: context,
+        backgroundColor: BillangColors.cream,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              Text(
+                "${bill['title']} · Pending contributions",
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text('Confirm only after you receive the payment.'),
+              for (final row in rows) ...[
+                const SizedBox(height: 12),
+                ContributionReviewCard(
+                  payment: row,
+                  name: names[row['user_id']] ?? 'Roommate',
+                  onConfirm: () => Navigator.pop(context, row),
+                ),
+              ],
+              if ((bill['left_amount'] ?? 0) > 0)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, <String, dynamic>{}),
+                  child: const Text('Record my own share'),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || payment == null) return;
+      if (payment.isEmpty) {
+        await _openRecordPaymentSheet(bill);
+        return;
+      }
+      await _client.rpc(
+        'confirm_bill_payment',
+        params: {'target_payment': payment['id']},
+      );
+      if (!mounted) return;
+      showBillangNotice(
+        context,
+        "Confirmed ${formatPeso(payment['amount'])} from ${names[payment['user_id']] ?? 'your roommate'}.",
+      );
+      await _fetchSummary();
+    } catch (error) {
+      if (!mounted) return;
+      showBillangNotice(
+        context,
+        error is PostgrestException
+            ? error.message
+            : 'Could not verify payment status. Refresh and try again.',
+      );
       await _fetchSummary();
     }
   }
@@ -345,97 +517,100 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          if (!widget.billsOnly) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hi, $_firstName!',
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.6,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _isCollector
+                            ? '$_roomName · Collector · ${_formatHeaderDate(DateTime.now())}'
+                            : '$_roomName · ${_formatHeaderDate(DateTime.now())}',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: BillangColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: _isCollector
+                        ? BillangColors.gold
+                        : BillangColors.mint,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: BillangColors.ink, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      color: BillangColors.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _BillieReminderCard(isCollector: _isCollector),
+            const SizedBox(height: 14),
+            if (_isCollector)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Hi, $_firstName!',
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.6,
-                        height: 1.1,
+                    Expanded(
+                      child: _SummaryStatCard(
+                        backgroundColor: const Color(0xFFDDEFEA),
+                        borderColor: const Color(0xFF4F9C92),
+                        titleColor: const Color(0xFF0F5E56),
+                        title: 'Confirmed collected',
+                        value: formatPeso(_confirmedCollected),
+                        subtitle: 'of ${formatPeso(_totalCycle)} this cycle',
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _isCollector
-                          ? '$_roomName · Collector · ${_formatHeaderDate(DateTime.now())}'
-                          : '$_roomName · ${_formatHeaderDate(DateTime.now())}',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: BillangColors.muted,
-                        fontWeight: FontWeight.w600,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _SummaryStatCard(
+                        backgroundColor: const Color(0xFFFDEDBF),
+                        borderColor: const Color(0xFFF3B72C),
+                        titleColor: const Color(0xFF7A5600),
+                        title: 'Still to collect',
+                        value: formatPeso(_stillToCollect),
+                        subtitle: _pendingToReview > 0
+                            ? '${formatPeso(_pendingToReview)} pending, not counted'
+                            : 'No pending entries',
                       ),
                     ),
                   ],
                 ),
+              )
+            else
+              _OwedHeroCard(
+                owed: _totalOwed,
+                pending: _totalPending,
+                billCount: _bills.length,
               ),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color:
-                      _isCollector ? BillangColors.gold : BillangColors.mint,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: BillangColors.ink, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _initials,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
-                    color: BillangColors.ink,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _BillieReminderCard(isCollector: _isCollector),
-          const SizedBox(height: 14),
-          if (_isCollector)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _SummaryStatCard(
-                      backgroundColor: const Color(0xFFDDEFEA),
-                      borderColor: const Color(0xFF4F9C92),
-                      titleColor: const Color(0xFF0F5E56),
-                      title: 'Confirmed collected',
-                      value: formatPeso(_confirmedCollected),
-                      subtitle: 'of ${formatPeso(_totalCycle)} this cycle',
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _SummaryStatCard(
-                      backgroundColor: const Color(0xFFFDEDBF),
-                      borderColor: const Color(0xFFF3B72C),
-                      titleColor: const Color(0xFF7A5600),
-                      title: 'Still to collect',
-                      value: formatPeso(_stillToCollect),
-                      subtitle: _pendingToReview > 0
-                          ? '${formatPeso(_pendingToReview)} pending, not counted'
-                          : 'No pending entries',
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            _OwedHeroCard(
-              owed: _totalOwed,
-              pending: _totalPending,
-              billCount: _bills.length,
-            ),
-          const SizedBox(height: 22),
+            const SizedBox(height: 22),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -460,7 +635,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       vertical: 8,
                     ),
                     minimumSize: const Size(0, 36),
-                    side: const BorderSide(color: BillangColors.ink, width: 1.8),
+                    side: const BorderSide(
+                      color: BillangColors.ink,
+                      width: 1.8,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -512,13 +690,12 @@ class _HomeScreenState extends State<HomeScreen> {
               _BillTile(
                 bill: bill,
                 isCollector: _isCollector,
-                formattedDueDate:
-                    _formatShortDate(bill['due_date'] as String),
+                formattedDueDate: _formatShortDate(bill['due_date'] as String),
                 formattedPaidDate: bill['paid_to_landlord_at'] != null
                     ? _formatMonthDay(bill['paid_to_landlord_at'] as String)
                     : _formatMonthDay(bill['due_date'] as String),
                 daysUntil: _daysUntil(bill['due_date'] as String),
-                onTap: () => _openRecordPaymentSheet(bill),
+                onTap: () => _openBill(bill),
               ),
               const SizedBox(height: 10),
             ],
@@ -529,9 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _BillieReminderCard extends StatelessWidget {
-  const _BillieReminderCard({
-    required this.isCollector,
-  });
+  const _BillieReminderCard({required this.isCollector});
 
   final bool isCollector;
 
@@ -541,8 +716,9 @@ class _BillieReminderCard extends StatelessWidget {
     final String message = isCollector
         ? 'Collection is complete. Please pay the landlord and upload the receipt.'
         : 'Keep track of your room bills and record your share before the due date.';
-    final String buttonLabel =
-        isCollector ? 'Pay landlord' : 'Check upcoming bills';
+    final String buttonLabel = isCollector
+        ? 'Pay landlord'
+        : 'Check upcoming bills';
 
     return BillangCard(
       color: BillangColors.goldSoft,
@@ -886,8 +1062,8 @@ class _BillTile extends StatelessWidget {
     final String dueLabel = paidToLandlord
         ? 'Paid $formattedPaidDate'
         : daysUntil == 0
-            ? 'Due today'
-            : 'Due $formattedDueDate';
+        ? 'Due today'
+        : 'Due $formattedDueDate';
 
     final String subtitleText;
     final String rightAmountText;
@@ -897,10 +1073,10 @@ class _BillTile extends StatelessWidget {
       final String secondLine = paidToLandlord
           ? 'receipt saved'
           : pendingReviewCount > 0
-              ? '$pendingReviewCount to review'
-              : (totalAmount > 0 && collectedAmount >= totalAmount)
-                  ? 'collection complete'
-                  : '${formatPeso((totalAmount - collectedAmount).clamp(0, double.infinity))} left to collect';
+          ? '$pendingReviewCount to review'
+          : (totalAmount > 0 && collectedAmount >= totalAmount)
+          ? 'collection complete'
+          : '${formatPeso((totalAmount - collectedAmount).clamp(0, double.infinity))} left to collect';
 
       subtitleText = '$dueLabel ·\n$secondLine';
       rightAmountText = paidToLandlord
@@ -931,8 +1107,8 @@ class _BillTile extends StatelessWidget {
         final dueText = daysUntil < 0
             ? 'Overdue'
             : daysUntil == 0
-                ? 'Due today'
-                : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
+            ? 'Due today'
+            : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
         statusPill = StatusPill(
           label: dueText,
           icon: Icons.access_time_rounded,
@@ -969,8 +1145,8 @@ class _BillTile extends StatelessWidget {
         final dueText = daysUntil < 0
             ? 'Overdue'
             : daysUntil == 0
-                ? 'Due today'
-                : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
+            ? 'Due today'
+            : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
         statusPill = StatusPill(
           label: dueText,
           icon: Icons.access_time_rounded,
@@ -1081,10 +1257,7 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
     try {
       await widget.client.rpc<dynamic>(
         'record_bill_payment',
-        params: {
-          'target_bill': widget.bill['id'],
-          'pay_amount': amount,
-        },
+        params: {'target_bill': widget.bill['id'], 'pay_amount': amount},
       );
       if (mounted) Navigator.of(context).pop(true);
     } on PostgrestException catch (e) {
@@ -1128,6 +1301,48 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
           BillangButton(
             label: _saving ? 'Saving…' : 'Confirm payment entry',
             onPressed: _saving ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ContributionReviewCard extends StatelessWidget {
+  const ContributionReviewCard({
+    required this.payment,
+    required this.name,
+    required this.onConfirm,
+    super.key,
+  });
+  final JsonMap payment;
+  final String name;
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = payment['bill_payment_details'] as JsonMap?;
+    final method = const {
+      'gcash': 'GCash',
+      'cash': 'Cash',
+      'maya': 'Maya',
+      'bank': 'Bank',
+    }[details?['method']];
+    final reference = details?['reference_number'];
+    return BillangCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+          ),
+          if (method != null) Text(method),
+          if (reference != null) Text('Reference · $reference'),
+          const SizedBox(height: 10),
+          BillangButton(
+            label: "Confirm ${formatPeso(payment['amount'])}",
+            onPressed: onConfirm,
           ),
         ],
       ),
