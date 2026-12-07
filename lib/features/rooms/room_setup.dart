@@ -8,6 +8,7 @@ import '../../core/widgets/billang_bottom_nav.dart';
 import '../../core/widgets/billang_widgets.dart';
 import '../../core/widgets/billie_artwork.dart';
 import '../home/home_screen.dart';
+import '../kuryente/kuryente_screen.dart';
 
 class RoomSetup extends StatefulWidget {
   const RoomSetup({required this.client, super.key});
@@ -126,7 +127,7 @@ class _RoomSetupState extends State<RoomSetup> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFFFE9AE),
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -150,9 +151,7 @@ class _RoomSetupState extends State<RoomSetup> {
                               billsOnly: tabIndex == 1,
                               onSelectTab: selectTab,
                             ),
-                          2 => const Center(
-                              child: Text('Kuryente screen coming soon'),
-                            ),
+                          2 => KuryenteScreen(client: client, room: room!),
                           _ => const Center(
                               child: Text('Paalala screen coming soon'),
                             ),
@@ -247,21 +246,21 @@ class _RoomSetupState extends State<RoomSetup> {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: busy ? null : createRoom,
-        child: const Padding(
-          padding: EdgeInsets.all(14),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              _RoomIcon(icon: Icons.add, color: BillangColors.gold),
-              SizedBox(width: 12),
+              const _RoomIcon(icon: Icons.add, color: BillangColors.gold),
+              const SizedBox(width: 12),
               Expanded(
                 child: _CardHeading(
                   title: 'Create a room',
                   subtitle: 'You collect from roommates and pay the landlord.',
                   badge: 'You become the collector',
-                  badgeColor: Color(0xFFFFEDB9),
+                  badgeColor: BillangColors.gold.withValues(alpha: 0.35),
                 ),
               ),
-              Icon(Icons.chevron_right, color: BillangColors.ink),
+              const Icon(Icons.chevron_right, color: BillangColors.ink),
             ],
           ),
         ),
@@ -386,7 +385,7 @@ class _RoomSetupState extends State<RoomSetup> {
       const SizedBox(height: 14),
       _RoomCard(
         raised: true,
-        color: const Color(0xFFFFEAC0),
+        color: BillangColors.gold.withValues(alpha: 0.25),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -548,7 +547,9 @@ class _RoomSetupState extends State<RoomSetup> {
           ),
           _Badge(
             isCollector ? 'Collector' : '✓ Joined',
-            color: isCollector ? const Color(0xFFFFEDB9) : BillangColors.mint,
+            color: isCollector
+                ? BillangColors.gold.withValues(alpha: 0.35)
+                : BillangColors.mint,
           ),
         ],
       ),
@@ -632,7 +633,9 @@ class _RoomCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: raised ? BillangColors.ink : const Color(0xFFB7A99F),
+          color: raised
+              ? BillangColors.ink
+              : BillangColors.muted.withValues(alpha: 0.55),
           width: raised ? 1.6 : 1,
         ),
       ),
