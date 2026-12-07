@@ -143,9 +143,12 @@ class _RoomSetupState extends State<RoomSetup> {
                 Expanded(
                   child: room != null && loadError == null && tabIndex != 4
                       ? switch (tabIndex) {
-                          0 => HomeScreen(client: client, room: room!),
-                          1 => const Center(
-                              child: Text('Bills screen coming soon'),
+                          0 || 1 => HomeScreen(
+                              key: ValueKey(tabIndex),
+                              client: client,
+                              room: room!,
+                              billsOnly: tabIndex == 1,
+                              onSelectTab: selectTab,
                             ),
                           2 => const Center(
                               child: Text('Kuryente screen coming soon'),
@@ -196,7 +199,7 @@ class _RoomSetupState extends State<RoomSetup> {
                 if (room != null && loadError == null)
                   BillangBottomNav(
                     currentIndex: tabIndex,
-                    onSelect: (index) => setState(() => tabIndex = index),
+                    onSelect: selectTab,
                   ),
               ],
             ),
@@ -205,6 +208,8 @@ class _RoomSetupState extends State<RoomSetup> {
       ),
     ),
   );
+
+  void selectTab(int index) => setState(() => tabIndex = index);
 
   List<Widget> setup() => [
     Row(
