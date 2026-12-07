@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'login_screen.dart';
+
 const cream = Color(0xFFFBF5E9);
 const teal = Color(0xFF117C76);
 const ink = Color(0xFF321C17);
@@ -216,10 +218,7 @@ class WelcomeScreen extends StatelessWidget {
                               child: TextButton(
                                 onPressed: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                    builder: (_) => SignUpScreen(
-                                      client: client,
-                                      login: true,
-                                    ),
+                                    builder: (_) => LoginScreen(client: client),
                                   ),
                                 ),
                                 child: const Text(
@@ -313,11 +312,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       } else {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) => SignUpScreen(
-              client: backend,
-              login: true,
-              confirmationEmail: address,
-            ),
+            builder: (_) => LoginScreen(client: backend, initialEmail: address),
           ),
         );
       }
@@ -524,10 +519,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 TextButton(
                                   onPressed: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
-                                      builder: (_) => SignUpScreen(
-                                        client: client,
-                                        login: true,
-                                      ),
+                                      builder: (_) =>
+                                          LoginScreen(client: client),
                                     ),
                                   ),
                                   child: const Text(
