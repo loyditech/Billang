@@ -7,6 +7,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
 import '../../core/widgets/billie_artwork.dart';
+import '../bills/bills_paid_screen.dart';
+import '../bills/collector_bill_screen.dart';
 import '../bills/new_bill_screen.dart';
 import '../bills/roommate_bill_screen.dart';
 
@@ -99,8 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _fetchSummary(silent: true).whenComplete(() => _polling = false);
       }
     });
-    // Remove once you've confirmed which keys the room map carries.
-    debugPrint('HomeScreen room map: ${widget.room} -> roomId="$_roomId"');
     _fetchSummary();
   }
 
@@ -161,9 +161,6 @@ class _HomeScreenState extends State<HomeScreen> {
       num pendingToReview = (data['pending_to_review'] as num?) ?? 0;
 
       try {
-        // Schema: bill_shares(share_amount, confirmed_amount),
-        //         bill_payments(amount, status) where status = 'pending'
-        //         means waiting for collector confirmation.
         final dbBillsRaw = await _client
             .from('bills')
             .select(
@@ -242,7 +239,6 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
       } catch (e) {
-        // Fall back to RPC values if the direct table query is restricted.
         debugPrint('Direct bills query failed, using RPC values: $e');
       }
 
@@ -316,15 +312,65 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _handleReminderAction() async {
+    if (!_isCollector) {
+      widget.onSelectTab(1);
+      return;
+    }
+
+    final unpaidBills = _bills
+        .where((b) => b['paid_to_landlord_at'] == null)
+        .toList();
+    if (unpaidBills.isEmpty) {
+      showBillangNotice(context, 'All bills are already paid to the landlord.');
+      return;
+    }
+
+    // Prefer a bill whose collection is already complete; otherwise pick the first unpaid bill.
+    final readyBill = unpaidBills.where((b) {
+      final total = (b['total_amount'] as num?) ?? 0;
+      final collected = (b['collected_amount'] as num?) ?? 0;
+      return total > 0 && collected >= total;
+    }).firstOrNull;
+
+    await _openBill(readyBill ?? unpaidBills.first);
+  }
+
   Future<void> _openBill(JsonMap bill) async {
+    final isPaid = bill['paid_to_landlord_at'] != null;
+
+    if (isPaid) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => BillsPaidScreen(
+            client: _client,
+            bill: bill,
+            room: widget.room,
+            onSelectTab: widget.onSelectTab,
+          ),
+        ),
+      );
+      if (mounted) await _fetchSummary();
+      return;
+    }
+
     if (_isCollector) {
-      if ((bill['pending_review_count'] ?? 0) > 0) {
-        await _reviewContributions(bill);
-      } else {
-        await _openRecordPaymentSheet(bill);
+      final changed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => CollectorBillScreen(
+            client: _client,
+            bill: bill,
+            room: widget.room,
+            onSelectTab: widget.onSelectTab,
+          ),
+        ),
+      );
+      if (changed == true && mounted) {
+        await _fetchSummary();
       }
       return;
     }
+
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => RoommateBillScreen(
@@ -337,126 +383,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (mounted) await _fetchSummary();
-  }
-
-  Future<void> _reviewContributions(JsonMap bill) async {
-    try {
-      final rows = await _client
-          .from('bill_payments')
-          .select(
-            'id,user_id,amount,bill_payment_details(method,reference_number)',
-          )
-          .eq('bill_id', bill['id'])
-          .eq('status', 'pending')
-          .order('created_at');
-      final roster = await _client.rpc<List<JsonMap>>(
-        'billang_roster',
-        params: {'target_room': _roomId},
-      );
-      if (!mounted) return;
-      if (rows.isEmpty) {
-        showBillangNotice(
-          context,
-          'All contributions have already been reviewed.',
-        );
-        await _fetchSummary();
-        return;
-      }
-      final names = {
-        for (final member in roster)
-          member['member_id']: member['display_name'],
-      };
-      final payment = await showModalBottomSheet<JsonMap>(
-        context: context,
-        backgroundColor: BillangColors.cream,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            children: [
-              Text(
-                "${bill['title']} · Pending contributions",
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text('Confirm only after you receive the payment.'),
-              for (final row in rows) ...[
-                const SizedBox(height: 12),
-                ContributionReviewCard(
-                  payment: row,
-                  name: names[row['user_id']] ?? 'Roommate',
-                  onConfirm: () => Navigator.pop(context, row),
-                ),
-              ],
-              if ((bill['left_amount'] ?? 0) > 0)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, <String, dynamic>{}),
-                  child: const Text('Record my own share'),
-                ),
-            ],
-          ),
-        ),
-      );
-      if (!mounted || payment == null) return;
-      if (payment.isEmpty) {
-        await _openRecordPaymentSheet(bill);
-        return;
-      }
-      await _client.rpc(
-        'confirm_bill_payment',
-        params: {'target_payment': payment['id']},
-      );
-      if (!mounted) return;
-      showBillangNotice(
-        context,
-        "Confirmed ${formatPeso(payment['amount'])} from ${names[payment['user_id']] ?? 'your roommate'}.",
-      );
-      await _fetchSummary();
-    } catch (error) {
-      if (!mounted) return;
-      showBillangNotice(
-        context,
-        error is PostgrestException
-            ? error.message
-            : 'Could not verify payment status. Refresh and try again.',
-      );
-      await _fetchSummary();
-    }
-  }
-
-  Future<void> _openRecordPaymentSheet(JsonMap bill) async {
-    final left = (bill['left_amount'] as num?) ?? 0;
-    final pending = (bill['pending_amount'] as num?) ?? 0;
-    final recordable = left - pending;
-
-    if (recordable <= 0) {
-      showBillangNotice(
-        context,
-        pending > 0
-            ? 'Your payment is already waiting for collector confirmation.'
-            : 'Your share for ${bill['title']} is already settled!',
-      );
-      return;
-    }
-
-    final recorded = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: BillangColors.cream,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => _RecordPaymentSheet(
-        client: _client,
-        bill: bill,
-        maxAmount: recordable,
-        isCollector: _isCollector,
-      ),
-    );
-    if (recorded == true) {
-      await _fetchSummary();
-    }
   }
 
   String _formatHeaderDate(DateTime date) {
@@ -570,7 +496,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            _BillieReminderCard(isCollector: _isCollector),
+            _BillieReminderCard(
+              isCollector: _isCollector,
+              onPressed: _handleReminderAction,
+            ),
             const SizedBox(height: 14),
             if (_isCollector)
               IntrinsicHeight(
@@ -706,13 +635,16 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _BillieReminderCard extends StatelessWidget {
-  const _BillieReminderCard({required this.isCollector});
+  const _BillieReminderCard({
+    required this.isCollector,
+    required this.onPressed,
+  });
 
   final bool isCollector;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    // Hardcoded placeholder strictly for Billie's speech bubble
     final String message = isCollector
         ? 'Collection is complete. Please pay the landlord and upload the receipt.'
         : 'Keep track of your room bills and record your share before the due date.';
@@ -764,7 +696,7 @@ class _BillieReminderCard extends StatelessWidget {
                   const SizedBox(height: 12),
                   BillangButton(
                     label: buttonLabel,
-                    onPressed: () {},
+                    onPressed: onPressed,
                     height: 40,
                     fontSize: 14,
                   ),
@@ -853,8 +785,6 @@ class _SpeechBubblePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Collector stat card: tinted fill, same-hue border, hard bottom shadow.
-/// Hierarchy: coloured label (16) > ink value (32, heavy) > muted note (14).
 class _SummaryStatCard extends StatelessWidget {
   const _SummaryStatCard({
     required this.backgroundColor,
@@ -933,8 +863,6 @@ class _SummaryStatCard extends StatelessWidget {
   }
 }
 
-/// Roommate hero card: full-width teal, ink border + hard shadow, white text.
-/// Hierarchy: label (17) > amount (52, heavy) > note (15) with status icon.
 class _OwedHeroCard extends StatelessWidget {
   const _OwedHeroCard({
     required this.owed,
@@ -1212,102 +1140,6 @@ class _BillTile extends StatelessWidget {
   }
 }
 
-class _RecordPaymentSheet extends StatefulWidget {
-  const _RecordPaymentSheet({
-    required this.client,
-    required this.bill,
-    required this.maxAmount,
-    required this.isCollector,
-  });
-
-  final SupabaseClient client;
-  final JsonMap bill;
-  final num maxAmount;
-  final bool isCollector;
-
-  @override
-  State<_RecordPaymentSheet> createState() => _RecordPaymentSheetState();
-}
-
-class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
-  late final _amountController = TextEditingController(
-    text: widget.maxAmount % 1 == 0
-        ? widget.maxAmount.toInt().toString()
-        : widget.maxAmount.toStringAsFixed(2),
-  );
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _amountController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final amount = num.tryParse(_amountController.text.trim());
-    if (amount == null || amount <= 0 || amount > widget.maxAmount) {
-      showBillangNotice(
-        context,
-        'Enter an amount up to ${formatPeso(widget.maxAmount)}.',
-      );
-      return;
-    }
-
-    setState(() => _saving = true);
-    try {
-      await widget.client.rpc<dynamic>(
-        'record_bill_payment',
-        params: {'target_bill': widget.bill['id'], 'pay_amount': amount},
-      );
-      if (mounted) Navigator.of(context).pop(true);
-    } on PostgrestException catch (e) {
-      if (mounted) showBillangNotice(context, e.message);
-    } catch (_) {
-      if (mounted) showBillangNotice(context, 'Could not record payment.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Record payment · ${widget.bill['title']}',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            widget.isCollector
-                ? 'As collector, your contribution is confirmed immediately.'
-                : 'Your payment will show as pending until your collector confirms it.',
-            style: const TextStyle(fontSize: 13, color: BillangColors.muted),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Amount to pay (max ${formatPeso(widget.maxAmount)})',
-            ),
-          ),
-          const SizedBox(height: 18),
-          BillangButton(
-            label: _saving ? 'Saving…' : 'Confirm payment entry',
-            onPressed: _saving ? null : _submit,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class ContributionReviewCard extends StatelessWidget {
   const ContributionReviewCard({
     required this.payment,
@@ -1315,6 +1147,7 @@ class ContributionReviewCard extends StatelessWidget {
     required this.onConfirm,
     super.key,
   });
+
   final JsonMap payment;
   final String name;
   final VoidCallback onConfirm;

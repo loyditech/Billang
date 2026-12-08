@@ -37,6 +37,8 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
         .from('bills')
         .select(
           'id,title,category,total_amount,created_at,paid_to_landlord_at,'
+          'landlord_paid_amount,landlord_reference_number,'
+          'landlord_payment_method,receipt_storage_path,'
           'bill_shares(user_id,share_amount,confirmed_amount),'
           'bill_payments(id,user_id,status,amount,confirmed_at,bill_payment_details(method,reference_number))',
         )
@@ -48,11 +50,26 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
       params: {'target_room': widget.room['id'] ?? widget.room['room_id']},
     );
 
+    final billMap = Map<String, dynamic>.from(billData);
+    String? signedReceiptUrl;
+    final receiptPath =
+        (billMap['receipt_storage_path'] as String? ?? '').trim();
+    if (receiptPath.isNotEmpty) {
+      try {
+        signedReceiptUrl = await widget.client.storage
+            .from('bill-receipts')
+            .createSignedUrl(receiptPath, 3600);
+      } catch (_) {
+        // Fallback to placeholder card if signed URL fails
+      }
+    }
+
     return {
-      'bill': Map<String, dynamic>.from(billData),
+      'bill': billMap,
       'roster': (rawRoster as List<dynamic>)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
+      'signedReceiptUrl': signedReceiptUrl,
     };
   }
 
@@ -66,11 +83,21 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
   }
 
   String _shortDate(String? iso) {
-    final dt = iso == null ? null : DateTime.tryParse(iso);
+    final dt = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
     if (dt == null) return 'recently';
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[dt.month - 1]} ${dt.day}';
   }
@@ -93,71 +120,130 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
   void _openReceiptModal({
     required String title,
     required num total,
+    required num landlordPaidAmount,
     required num myShare,
     required String collectorName,
     required String paidDate,
-    required String myMethod,
-    required String myReference,
+    required String landlordMethod,
+    required String landlordReference,
+    required String? signedReceiptUrl,
   }) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: BillangColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '$title receipt',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: BillangColors.ink,
-                  ),
-                ),
-                const StatusPill(
-                  label: 'Paid to landlord',
-                  backgroundColor: BillangColors.teal,
-                  foregroundColor: Colors.white,
-                  icon: Icons.check_rounded,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            BillangCard(
-              color: BillangColors.cream,
-              boldBorder: true,
-              child: Column(
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _receiptRow('Your confirmed share', _peso(myShare)),
-                  const Divider(height: 20, color: BillangColors.borderSoft),
-                  _receiptRow('Your payment method', myMethod),
-                  if (myReference.isNotEmpty) ...[
-                    const Divider(height: 20, color: BillangColors.borderSoft),
-                    _receiptRow('Your reference no.', myReference),
-                  ],
-                  const Divider(height: 20, color: BillangColors.borderSoft),
-                  _receiptRow('Room total bill', _peso(total)),
-                  const Divider(height: 20, color: BillangColors.borderSoft),
-                  _receiptRow('Settled to landlord by', collectorName),
-                  const Divider(height: 20, color: BillangColors.borderSoft),
-                  _receiptRow('Landlord paid date', paidDate),
+                  Expanded(
+                    child: Text(
+                      '$title receipt',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: BillangColors.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const StatusPill(
+                    label: 'Paid to landlord',
+                    backgroundColor: BillangColors.teal,
+                    foregroundColor: Colors.white,
+                    icon: Icons.check_rounded,
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            BillangButton(
-              label: 'Done',
-              onPressed: () => Navigator.pop(context),
-            ),
-          ],
+              const SizedBox(height: 16),
+
+              // Landlord receipt image preview
+              if (signedReceiptUrl != null && signedReceiptUrl.isNotEmpty) ...[
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  decoration: BoxDecoration(
+                    color: BillangColors.cream,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: BillangColors.ink, width: 2),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 4,
+                    child: Image.network(
+                      signedReceiptUrl,
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const SizedBox(
+                          height: 180,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: BillangColors.teal,
+                            ),
+                          ),
+                        );
+                      },
+                      errorBuilder: (_, _, _) => const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Text(
+                          'Could not load receipt image.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: BillangColors.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              BillangCard(
+                color: BillangColors.cream,
+                boldBorder: true,
+                child: Column(
+                  children: [
+                    _receiptRow('Paid to landlord', _peso(landlordPaidAmount)),
+                    const Divider(height: 20, color: BillangColors.borderSoft),
+                    _receiptRow(
+                      'Settled by',
+                      '$collectorName via $landlordMethod',
+                    ),
+                    if (landlordReference.isNotEmpty) ...[
+                      const Divider(height: 20, color: BillangColors.borderSoft),
+                      _receiptRow('Reference no.', landlordReference),
+                    ],
+                    const Divider(height: 20, color: BillangColors.borderSoft),
+                    _receiptRow('Date paid', paidDate),
+                    const Divider(height: 20, color: BillangColors.borderSoft),
+                    _receiptRow('Room total bill', _peso(total)),
+                    const Divider(height: 20, color: BillangColors.borderSoft),
+                    _receiptRow('Your confirmed share', _peso(myShare)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              BillangButton(
+                label: 'Done',
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -170,12 +256,16 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
         label,
         style: const TextStyle(fontSize: 13, color: BillangColors.muted),
       ),
-      Text(
-        value,
-        style: const TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w800,
-          color: BillangColors.ink,
+      const SizedBox(width: 12),
+      Flexible(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: BillangColors.ink,
+          ),
         ),
       ),
     ],
@@ -266,6 +356,9 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
 
           final bill = snapshot.data!['bill'] as _Row;
           final roster = snapshot.data!['roster'] as List<dynamic>;
+          final signedReceiptUrl =
+              snapshot.data!['signedReceiptUrl'] as String?;
+
           final shares = (bill['bill_shares'] as List<dynamic>)
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
@@ -284,27 +377,21 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
                   .first ??
               'Collector';
 
-          // Roommate's own share & confirmed payment details
           final myShareRow = shares
               .where((s) => s['user_id'] == _userId)
               .firstOrNull;
           final total = (bill['total_amount'] as num?) ?? 0;
+          final landlordPaidAmount =
+              (bill['landlord_paid_amount'] as num?) ?? total;
           final myShare = (myShareRow?['share_amount'] as num?) ?? 0;
           final myConfirmed = (myShareRow?['confirmed_amount'] as num?) ?? 0;
           final isMyShareConfirmed = myConfirmed >= myShare;
 
-          final myPayment = payments
-              .where((p) => p['user_id'] == _userId && p['status'] == 'confirmed')
-              .lastOrNull;
-          final rawDetail = myPayment?['bill_payment_details'];
-          final detailMap = rawDetail is List && rawDetail.isNotEmpty
-              ? Map<String, dynamic>.from(rawDetail.first as Map)
-              : rawDetail is Map
-              ? Map<String, dynamic>.from(rawDetail)
-              : null;
-          final myMethod = _formatMethod(detailMap?['method'] as String?);
-          final myReference =
-              (detailMap?['reference_number'] as String? ?? '').trim();
+          final landlordMethod = _formatMethod(
+            bill['landlord_payment_method'] as String?,
+          );
+          final landlordReference =
+              (bill['landlord_reference_number'] as String? ?? '').trim();
 
           final paidDate = _shortDate(bill['paid_to_landlord_at'] as String?);
           final createdDate = _shortDate(bill['created_at'] as String?);
@@ -402,7 +489,7 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
               ),
               const SizedBox(height: 14),
 
-              // 2. Roommate's Paid Summary & Receipt Card
+              // 2. Paid Summary & Receipt Card
               BillangCard(
                 padding: const EdgeInsets.all(18),
                 child: Row(
@@ -446,17 +533,17 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Paid by $collectorName via $myMethod',
+                            'Paid by $collectorName via $landlordMethod',
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: BillangColors.muted,
                             ),
                           ),
-                          if (myReference.isNotEmpty) ...[
+                          if (landlordReference.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
-                              'Ref. $myReference',
+                              'Ref. $landlordReference',
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
@@ -473,11 +560,13 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
                       onTap: () => _openReceiptModal(
                         title: bill['title'] as String? ?? fallbackTitle,
                         total: total,
+                        landlordPaidAmount: landlordPaidAmount,
                         myShare: myShare,
                         collectorName: collectorName,
                         paidDate: paidDate,
-                        myMethod: myMethod,
-                        myReference: myReference,
+                        landlordMethod: landlordMethod,
+                        landlordReference: landlordReference,
+                        signedReceiptUrl: signedReceiptUrl,
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(4),
@@ -486,10 +575,6 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
                             Container(
                               width: 88,
                               height: 108,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
                               decoration: BoxDecoration(
                                 color: BillangColors.paper,
                                 borderRadius: BorderRadius.circular(14),
@@ -504,29 +589,42 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
                                   ),
                                 ],
                               ),
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: const BoxDecoration(
-                                      color: BillangColors.teal,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.check_rounded,
-                                      size: 17,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  _receiptLine(double.infinity),
-                                  _receiptLine(double.infinity),
-                                  _receiptLine(44),
-                                  _receiptLine(double.infinity),
-                                ],
-                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: signedReceiptUrl != null &&
+                                      signedReceiptUrl.isNotEmpty
+                                  ? Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Image.network(
+                                          signedReceiptUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) =>
+                                              _placeholderReceiptCard(),
+                                        ),
+                                        Positioned(
+                                          right: 6,
+                                          bottom: 6,
+                                          child: Container(
+                                            width: 22,
+                                            height: 22,
+                                            decoration: BoxDecoration(
+                                              color: BillangColors.teal,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: Colors.white,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: const Icon(
+                                              Icons.check_rounded,
+                                              size: 13,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : _placeholderReceiptCard(),
                             ),
                             const SizedBox(height: 8),
                             const Text(
@@ -631,6 +729,32 @@ class _BillsPaidScreenState extends State<BillsPaidScreen> {
       ),
     );
   }
+
+  Widget _placeholderReceiptCard() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: const BoxDecoration(
+            color: BillangColors.teal,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.check_rounded,
+            size: 17,
+            color: Colors.white,
+          ),
+        ),
+        _receiptLine(double.infinity),
+        _receiptLine(double.infinity),
+        _receiptLine(44),
+        _receiptLine(double.infinity),
+      ],
+    ),
+  );
 
   Widget _receiptLine(double width) => Container(
     width: width,
