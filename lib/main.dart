@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/auth/onboarding.dart';
 import 'features/rooms/room_setup.dart';
+import 'features/reminders/reminder_notifications.dart';
 
 import 'dart:async';
 
@@ -72,6 +73,15 @@ class _MyAppState extends State<MyApp> {
     }
 
     if (state.event == AuthChangeEvent.signedOut) {
+      if (supportsPhoneReminders) {
+        unawaited(
+          reminderChannel.invokeMethod<void>('clear').catchError((
+            Object error,
+          ) {
+            debugPrint('Could not clear scheduled Billie reminders.');
+          }),
+        );
+      }
       setState(() {
         _recoveringPassword = false;
       });

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
+import '../reminders/reminder_notifications.dart';
 
 class PayLandlordScreen extends StatefulWidget {
   const PayLandlordScreen({
@@ -344,6 +345,7 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
           'receipt_path': storagePath,
         },
       );
+      refreshBillieReminders();
 
       if (!mounted) return;
       showBillangNotice(context, 'Marked as paid to landlord!');

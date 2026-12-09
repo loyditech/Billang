@@ -8,6 +8,7 @@ import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_bottom_nav.dart';
 import '../../core/widgets/billang_widgets.dart';
 import 'pay_landlord_screen.dart';
+import '../reminders/reminder_notifications.dart';
 
 typedef _Row = Map<String, dynamic>;
 
@@ -150,6 +151,7 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
         'confirm_bill_payment',
         params: {'target_payment': paymentId},
       );
+      refreshBillieReminders();
       _mutated = true;
       if (!mounted) return;
       setState(() => _details = _load());
@@ -230,6 +232,7 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
         'reject_bill_payment',
         params: {'target_payment': paymentId},
       );
+      refreshBillieReminders();
       _mutated = true;
       if (!mounted) return;
       setState(() => _details = _load());
@@ -1075,6 +1078,7 @@ class _RecordCollectorShareSheetState
         'record_bill_payment',
         params: {'target_bill': widget.billId, 'pay_amount': amount},
       );
+      refreshBillieReminders();
       if (mounted) Navigator.of(context).pop(true);
     } on PostgrestException catch (e) {
       if (mounted) showBillangNotice(context, e.message);
