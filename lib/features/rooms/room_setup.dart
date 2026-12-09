@@ -9,6 +9,7 @@ import '../../core/widgets/billang_widgets.dart';
 import '../../core/widgets/billie_artwork.dart';
 import '../home/home_screen.dart';
 import '../kuryente/kuryente_screen.dart';
+import '../reminders/reminder_screen.dart';
 
 class RoomSetup extends StatefulWidget {
   const RoomSetup({required this.client, super.key});
@@ -141,60 +142,84 @@ class _RoomSetupState extends State<RoomSetup> {
                     minHeight: 2,
                     color: BillangColors.teal,
                   ),
-                Expanded(
-                  child: room != null && loadError == null && tabIndex != 4
-                      ? switch (tabIndex) {
-                          0 || 1 => HomeScreen(
+                if (room != null && loadError == null)
+                  Flexible(
+                    flex: tabIndex == 3 ? 1 : 0,
+                    fit: tabIndex == 3 ? FlexFit.tight : FlexFit.loose,
+                    child: Offstage(
+                      offstage: tabIndex != 3,
+                      child: SizedBox(
+                        height: tabIndex == 3 ? null : 0,
+                        child: ReminderScreen(
+                          client: client,
+                          rooms: rooms,
+                          room: room!,
+                          onSelectTab: selectTab,
+                          visible: tabIndex == 3,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (tabIndex != 3 || room == null || loadError != null)
+                  Expanded(
+                    child: room != null && loadError == null && tabIndex != 4
+                        ? switch (tabIndex) {
+                            0 || 1 => HomeScreen(
                               key: ValueKey(tabIndex),
                               client: client,
                               room: room!,
                               billsOnly: tabIndex == 1,
                               onSelectTab: selectTab,
                             ),
-                          2 => KuryenteScreen(client: client, room: room!),
-                          _ => const Center(
-                              child: Text('Paalala screen coming soon'),
-                            ),
-                        }
-                      : LayoutBuilder(
-                          builder: (context, bounds) => SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(20, 26, 20, 18),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: (bounds.maxHeight - 44).clamp(
-                                  0.0,
-                                  double.infinity,
-                                ),
+                            2 => KuryenteScreen(client: client, room: room!),
+                            _ => const SizedBox.shrink(),
+                          }
+                        : LayoutBuilder(
+                            builder: (context, bounds) => SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                26,
+                                20,
+                                18,
                               ),
-                              child: IntrinsicHeight(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: loadError != null
-                                      ? [
-                                          Text(loadError!),
-                                          const SizedBox(height: 12),
-                                          BillangButton(
-                                            label: 'Try again',
-                                            onPressed:
-                                                busy ? null : () => load(),
-                                          ),
-                                        ]
-                                      : room != null
-                                      ? roomHome(room!)
-                                      : busy
-                                      ? [
-                                          const Center(
-                                            child: CircularProgressIndicator(),
-                                          ),
-                                        ]
-                                      : setup(),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: (bounds.maxHeight - 44).clamp(
+                                    0.0,
+                                    double.infinity,
+                                  ),
+                                ),
+                                child: IntrinsicHeight(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: loadError != null
+                                        ? [
+                                            Text(loadError!),
+                                            const SizedBox(height: 12),
+                                            BillangButton(
+                                              label: 'Try again',
+                                              onPressed: busy
+                                                  ? null
+                                                  : () => load(),
+                                            ),
+                                          ]
+                                        : room != null
+                                        ? roomHome(room!)
+                                        : busy
+                                        ? [
+                                            const Center(
+                                              child:
+                                                  CircularProgressIndicator(),
+                                            ),
+                                          ]
+                                        : setup(),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                ),
+                  ),
                 if (room != null && loadError == null)
                   BillangBottomNav(
                     currentIndex: tabIndex,

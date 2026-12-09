@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
+import '../reminders/reminder_notifications.dart';
 
 class NewBillScreen extends StatefulWidget {
   const NewBillScreen({required this.client, required this.room, super.key});
@@ -179,6 +180,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
           'bill_due_date': _dueDate.toIso8601String().split('T').first,
         },
       );
+      refreshBillieReminders();
       if (mounted) Navigator.of(context).pop(true);
     } on PostgrestException catch (e) {
       if (mounted) showBillangNotice(context, e.message);

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_bottom_nav.dart';
 import '../../core/widgets/billang_widgets.dart';
+import '../reminders/reminder_notifications.dart';
 
 typedef _Row = Map<String, dynamic>;
 
@@ -16,6 +17,7 @@ class RoommateBillScreen extends StatefulWidget {
     required this.room,
     required this.dueLabel,
     required this.onSelectTab,
+    this.openContribution = false,
     super.key,
   });
 
@@ -24,6 +26,7 @@ class RoommateBillScreen extends StatefulWidget {
   final Map<String, dynamic> room;
   final String dueLabel;
   final ValueChanged<int> onSelectTab;
+  final bool openContribution;
 
   @override
   State<RoommateBillScreen> createState() => _RoommateBillScreenState();
@@ -35,6 +38,7 @@ class _RoommateBillScreenState extends State<RoommateBillScreen> {
 
   late final Timer _timer;
   bool _refreshing = false;
+  bool _openedContribution = false;
 
   @override
   void initState() {
@@ -227,6 +231,54 @@ class _RoommateBillScreenState extends State<RoommateBillScreen> {
                     .indexOf(a['user_id'])
                     .compareTo(rosterOrder.indexOf(b['user_id']));
               });
+            Future<void> recordContribution() async {
+              final submitted = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoommateContributionScreen(
+                    onRecord: (amount, method, reference) async {
+                      await widget.client.rpc<String>(
+                        'record_bill_contribution',
+                        params: {
+                          'target_bill': billId,
+                          'pay_amount': amount,
+                          'pay_method': method,
+                          'pay_reference': reference,
+                        },
+                      );
+                      refreshBillieReminders();
+                    },
+
+                    category: category,
+                    title: title,
+                    dueLabel: widget.dueLabel,
+                    owed: owed,
+                    available: recordable.toInt(),
+                    collector: collectorName,
+                  ),
+                ),
+              );
+              if (submitted == true && mounted) {
+                setState(() => details = load());
+                showBillangNotice(
+                  this.context,
+                  'Contribution sent to $collectorName for confirmation.',
+                );
+              }
+            }
+
+            if (widget.openContribution &&
+                !_openedContribution &&
+                snapshot.connectionState == ConnectionState.done &&
+                !data.paid &&
+                recordable > 0) {
+              _openedContribution = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+                  recordContribution();
+                }
+              });
+            }
             return Column(
               children: [
                 Expanded(
@@ -327,40 +379,7 @@ class _RoommateBillScreenState extends State<RoommateBillScreen> {
                             data.paid ||
                             recordable == 0
                         ? null
-                        : () async {
-                            final submitted = await Navigator.push<bool>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => RoommateContributionScreen(
-                                  onRecord: (amount, method, reference) async {
-                                    await widget.client.rpc<String>(
-                                      'record_bill_contribution',
-                                      params: {
-                                        'target_bill': billId,
-                                        'pay_amount': amount,
-                                        'pay_method': method,
-                                        'pay_reference': reference,
-                                      },
-                                    );
-                                  },
-
-                                  category: category,
-                                  title: title,
-                                  dueLabel: widget.dueLabel,
-                                  owed: owed,
-                                  available: recordable.toInt(),
-                                  collector: collectorName,
-                                ),
-                              ),
-                            );
-                            if (submitted == true && mounted) {
-                              setState(() => details = load());
-                              showBillangNotice(
-                                this.context,
-                                'Contribution sent to $collectorName for confirmation.',
-                              );
-                            }
-                          },
+                        : recordContribution,
                   ),
                 ),
               ],

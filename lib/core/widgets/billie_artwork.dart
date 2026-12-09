@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum BilliePose { wave, calendar }
+enum BilliePose { wave, calendar, overdue, paid }
 
 /// Renders specific poses from `assets/images/billie_character_sheet.png`.
 class BillieArtwork extends StatefulWidget {
@@ -24,8 +24,6 @@ class BillieArtwork extends StatefulWidget {
 }
 
 class _BillieArtworkState extends State<BillieArtwork> {
-  // Shared across instances so the sheet is only decoded/processed once.
-  // Never disposed on purpose: other widgets may still be painting it.
   static ui.Image? _cachedSheet;
   static Future<ui.Image>? _loadingFuture;
 
@@ -52,15 +50,17 @@ class _BillieArtworkState extends State<BillieArtwork> {
   }
 
   static Future<ui.Image> _decodeAsset() async {
-    final bytes =
-        await rootBundle.load('assets/images/billie_character_sheet.png');
+    final bytes = await rootBundle.load(
+      'assets/images/billie_character_sheet.png',
+    );
     final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
     final frame = await codec.getNextFrame();
     codec.dispose();
 
     final rawImage = frame.image;
-    final byteData =
-        await rawImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final byteData = await rawImage.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     if (byteData == null) return rawImage;
 
     final width = rawImage.width;
@@ -168,15 +168,32 @@ class _BilliePainter extends CustomPainter {
     if (image == null) return;
     final src = image!;
 
-    // Top-left quadrant = waving hello; top-right quadrant = calendar reminder
+    // Each pose occupies one quadrant of the character sheet.
     final crop = switch (pose) {
-      BilliePose.wave => Rect.fromLTWH(0, 0, src.width * 0.5, src.height * 0.48),
+      BilliePose.wave => Rect.fromLTWH(
+        0,
+        0,
+        src.width * 0.5,
+        src.height * 0.48,
+      ),
       BilliePose.calendar => Rect.fromLTWH(
-          src.width * 0.5,
-          0,
-          src.width * 0.5,
-          src.height * 0.48,
-        ),
+        src.width * 0.5,
+        0,
+        src.width * 0.5,
+        src.height * 0.48,
+      ),
+      BilliePose.overdue => Rect.fromLTWH(
+        0,
+        src.height * 0.51,
+        src.width * 0.5,
+        src.height * 0.49,
+      ),
+      BilliePose.paid => Rect.fromLTWH(
+        src.width * 0.5,
+        src.height * 0.51,
+        src.width * 0.5,
+        src.height * 0.49,
+      ),
     };
 
     if (!transparentBackground) {
