@@ -34,3 +34,28 @@ upstream fixture's sample readings, start the backend locally and run:
 flutter test test/kuryente_api_test.dart \
   --dart-define=BILLANG_DS_SMOKE_URL=http://127.0.0.1:8000
 ```
+
+## Tipid-Kuryente savings planner
+
+Open a room and go to **Kuryente → Savings planner**. Enter a daily kWh
+reduction target, the electricity rate, and appliance usage limits. The planner
+suggests daily adjustments and estimates 30-day savings. It does not change
+room bills or require saved meter readings. **Try sample plan** uses synthetic
+data; room readings and live budget targets are not imported.
+
+Run `joelaguzar/billang-ai-search` separately from the Electricity Insights API.
+From its checkout, start the service with Python 3.12 and its pinned packages:
+
+```sh
+uv run --no-project --python 3.12 --with-requirements requirements.txt python -m uvicorn src.main:app --host 127.0.0.1 --port 8013
+```
+
+Check `/api/v1/health` and add `BILLANG_AI_API_URL` (the base URL without
+`/api/v1/ai`) to your existing Flutter configuration. For a local Android
+emulator, run `adb reverse tcp:8013 tcp:8013` and use `http://localhost:8013`.
+For release builds, use HTTPS. Do not replace `BILLANG_DS_API_URL`; that is a
+separate service. To exercise the live planner contract:
+
+```sh
+flutter test test/tipid_api_test.dart --dart-define=BILLANG_AI_SMOKE_URL=http://127.0.0.1:8013
+```
