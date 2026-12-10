@@ -1,5 +1,5 @@
 import 'package:billang/features/kuryente/kuryente_insights_screen.dart';
-
+import 'package:billang/features/kuryente/kwh_per_day_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,6 +8,34 @@ import 'package:material_ui/material_ui.dart';
 import 'kuryente_api_test.dart' show analysisJson, period;
 
 void main() {
+  testWidgets('opens insights from usage history on a phone and returns', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KwhPerDayScreen(
+            readings: [period(1, 11, 0, 60), period(11, 21, 60, 130)],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Electricity insights'));
+    await tester.pumpAndSettle();
+    expect(find.byType(KuryenteInsightsScreen), findsOneWidget);
+    expect(find.text('Compare daily usage'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('kWh per day'), findsOneWidget);
+    expect(find.byType(KuryenteInsightsScreen), findsNothing);
+  });
+
   testWidgets('sends readings only on action and retries failed requests', (
     tester,
   ) async {
