@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
+import '../../tipid/tipid_screen.dart';
 import 'kuryente_models.dart';
 import 'kwh_per_day_screen.dart';
 
@@ -421,6 +422,13 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
             ],
           ),
           const SizedBox(height: 18),
+          BillangButton(
+            label: 'Savings planner',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const TipidScreen()),
+            ),
+          ),
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -644,12 +652,16 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      '${_formatCommas(_kwhUsed)} kWh in $_daysCount ${_daysCount == 1 ? 'day' : 'days'}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        '${_formatCommas(_kwhUsed)} kWh in $_daysCount ${_daysCount == 1 ? 'day' : 'days'}',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
