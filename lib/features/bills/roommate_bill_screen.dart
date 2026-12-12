@@ -33,7 +33,16 @@ class RoommateBillScreen extends StatefulWidget {
 }
 
 class _RoommateBillScreenState extends State<RoommateBillScreen> {
-  late Future<({List<_Row> shares, List<_Row> roster, num pending, bool paid})>
+  late Future<
+    ({
+      List<_Row> shares,
+      List<_Row> roster,
+      num pending,
+      num? lastRejected,
+      String? rejectionReason,
+      bool paid,
+    })
+  >
   details = load();
 
   late final Timer _timer;
@@ -88,12 +97,21 @@ class _RoommateBillScreenState extends State<RoommateBillScreen> {
   String get billId => widget.bill['id'] as String;
   String? get userId => widget.client.auth.currentUser?.id;
 
-  Future<({List<_Row> shares, List<_Row> roster, num pending, bool paid})>
+  Future<
+    ({
+      List<_Row> shares,
+      List<_Row> roster,
+      num pending,
+      num? lastRejected,
+      String? rejectionReason,
+      bool paid,
+    })
+  >
   load() async {
     final bill = await widget.client
         .from('bills')
         .select(
-          'paid_to_landlord_at,bill_shares(user_id,share_amount,confirmed_amount),bill_payments(user_id,status,amount)',
+          'paid_to_landlord_at,bill_shares(user_id,share_amount,confirmed_amount),bill_payments(*)',
         )
         .eq('id', billId)
         .single();
@@ -105,7 +123,19 @@ class _RoommateBillScreenState extends State<RoommateBillScreen> {
       (payment) =>
           payment['user_id'] == userId && payment['status'] == 'pending',
     );
+    final history =
+        List<_Row>.from(
+          bill['bill_payments'],
+        ).where((row) => row['user_id'] == userId).toList()..sort(
+          (a, b) =>
+              (b['created_at'] as String).compareTo(a['created_at'] as String),
+        );
+    final latest = history.firstOrNull;
     return (
+      rejectionReason: latest?['rejection_reason'] as String?,
+      lastRejected: latest?['status'] == 'rejected'
+          ? latest!['amount'] as num
+          : null,
       shares: List<_Row>.from(bill['bill_shares'] as List),
       roster: roster,
       pending: payments.fold<num>(
@@ -317,6 +347,10 @@ class _RoommateBillScreenState extends State<RoommateBillScreen> {
                           ),
                         ),
                       ),
+                      if (data.lastRejected != null && owed > 0)
+                        Text(
+                          'Your collector rejected your ${_peso(data.lastRejected!)} contribution.${data.rejectionReason == null ? '' : ' Reason: ${data.rejectionReason}.'} Check the payment details and record it again.',
+                        ),
                       if (data.pending > 0) ...[
                         const SizedBox(height: 12),
                         BillangCard(

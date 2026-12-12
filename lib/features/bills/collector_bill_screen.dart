@@ -175,9 +175,12 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
     if (_processingIds.contains(paymentId)) return;
 
     final amountLabel = _peso(payment['amount'] as num);
-    final confirmed = await showDialog<bool>(
+    final formKey = GlobalKey<FormState>();
+    var draft = '';
+    final reason = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         backgroundColor: BillangColors.paper,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
@@ -191,17 +194,26 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
             color: BillangColors.ink,
           ),
         ),
-        content: Text(
-          'This marks the entry as rejected in the audit trail so $firstName can submit a corrected amount.',
-          style: const TextStyle(
-            fontSize: 13.5,
-            height: 1.4,
-            color: BillangColors.muted,
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            decoration: const InputDecoration(
+              labelText: 'Reason (required)',
+              alignLabelWithHint: true,
+            ),
+            keyboardType: TextInputType.multiline,
+            minLines: 3,
+            maxLines: 5,
+            maxLength: 200,
+            onChanged: (value) => draft = value.trim(),
+            validator: (value) => (value ?? '').trim().isEmpty
+                ? 'Enter a reason for rejecting this contribution.'
+                : null,
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text(
               'Cancel',
               style: TextStyle(
@@ -211,7 +223,11 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, draft);
+              }
+            },
             child: const Text(
               'Reject',
               style: TextStyle(
@@ -224,31 +240,48 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
       ),
     );
 
-    if (confirmed != true || !mounted) return;
+    if (reason == null || !mounted || _processingIds.contains(paymentId)) {
+      return;
+    }
 
     setState(() => _processingIds.add(paymentId));
+    String? failure;
     try {
-      await widget.client.rpc<void>(
+      // The SQL function returns void. Ignore its response body.
+      await widget.client.rpc(
         'reject_bill_payment',
-        params: {'target_payment': paymentId},
+        params: {'target_payment': paymentId, 'reason': reason},
       );
-      refreshBillieReminders();
-      _mutated = true;
-      if (!mounted) return;
-      setState(() => _details = _load());
-      showBillangNotice(
-        context,
-        'Rejected $amountLabel entry from $firstName.',
-      );
-    } on PostgrestException catch (e) {
-      if (mounted) showBillangNotice(context, e.message);
-    } catch (_) {
-      if (mounted) {
-        showBillangNotice(context, 'Could not reject payment. Try again.');
+    } catch (error) {
+      failure = error is PostgrestException
+          ? error.message
+          : 'Could not verify the rejection. Refresh the bill before retrying.';
+      try {
+        // A response error can occur after the database commits the update.
+        final saved = await widget.client
+            .from('bill_payments')
+            .select('status')
+            .eq('id', paymentId)
+            .maybeSingle();
+        if (saved?['status'] == 'rejected') failure = null;
+      } catch (_) {
+        // Keep the failure message when the current status cannot be read.
       }
-    } finally {
-      if (mounted) setState(() => _processingIds.remove(paymentId));
     }
+
+    if (!mounted) return;
+    if (failure == null) {
+      _mutated = true;
+      refreshBillieReminders();
+    }
+    setState(() {
+      _processingIds.remove(paymentId);
+      _details = _load();
+    });
+    showBillangNotice(
+      context,
+      failure ?? 'Rejected $amountLabel entry from $firstName.',
+    );
   }
 
   Future<void> _openRecordOwnShareSheet(
@@ -492,7 +525,11 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
 
             final total = (data.bill['total_amount'] as num?) ?? 0;
             final confirmedTotal = data.confirmedTotal;
-            final remainingTotal = (total - confirmedTotal).clamp(0, total);
+            final remainingTotal =
+                (((total - confirmedTotal) * 100).round() / 100).clamp(
+                  0,
+                  total,
+                );
             final pendingTotal = data.pendingTotal;
             final isPaidToLandlord = data.bill['paid_to_landlord_at'] != null;
             final toReview = data.pendingPayments;
@@ -714,8 +751,10 @@ class _CollectorBillScreenState extends State<CollectorBillScreen> {
                     BillangButton(
                       label: remainingTotal == 0
                           ? 'Pay landlord (${_peso(total)})'
-                          : 'Pay landlord',
-                      onPressed: () => _openPayLandlord(data),
+                          : 'Waiting for full collection',
+                      onPressed: remainingTotal == 0
+                          ? () => _openPayLandlord(data)
+                          : null,
                     ),
                   ],
                 ],

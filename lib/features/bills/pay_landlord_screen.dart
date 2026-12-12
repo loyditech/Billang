@@ -39,6 +39,8 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
   final _referenceController = TextEditingController();
 
   DateTime _paidDate = DateTime.now();
+  String _method = 'gcash';
+  String? _uploadedReceipt;
   XFile? _receiptFile;
   Uint8List? _receiptBytes;
   bool _submitting = false;
@@ -253,6 +255,7 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       setState(() {
+        _uploadedReceipt = null;
         _receiptFile = picked;
         _receiptBytes = bytes;
       });
@@ -282,8 +285,11 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
     if (_submitting) return;
 
     final amount = _parseAmount(_amountController.text);
-    if (amount == null || amount <= 0) {
-      showBillangNotice(context, 'Enter the amount you paid the landlord.');
+    if (amount == null || amount <= 0 || amount != _billTotal) {
+      showBillangNotice(
+        context,
+        'Enter the full bill amount to mark it as paid.',
+      );
       return;
     }
     if (_receiptFile == null || _receiptBytes == null) {
@@ -311,19 +317,23 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
           : 'jpg';
 
       final storagePath =
+          _uploadedReceipt ??
           '$_roomId/$_billId/receipt_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
-      await widget.client.storage
-          .from('bill-receipts')
-          .uploadBinary(
-            storagePath,
-            _receiptBytes!,
-            fileOptions: FileOptions(
-              contentType: _mimeForExtension(safeExt),
-              upsert: false,
-            ),
-          );
+      if (_uploadedReceipt == null) {
+        await widget.client.storage
+            .from('bill-receipts')
+            .uploadBinary(
+              storagePath,
+              _receiptBytes!,
+              fileOptions: FileOptions(
+                contentType: _mimeForExtension(safeExt),
+                upsert: false,
+              ),
+            );
 
+        _uploadedReceipt = storagePath;
+      }
       final now = DateTime.now();
       final paidTimestamp = DateTime(
         _paidDate.year,
@@ -341,7 +351,7 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
           'paid_amount': amount,
           'paid_at': paidTimestamp,
           'reference_number': _referenceController.text.trim(),
-          'payment_method': 'gcash',
+          'payment_method': _method,
           'receipt_path': storagePath,
         },
       );
@@ -353,6 +363,25 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
     } on StorageException catch (e) {
       if (mounted) showBillangNotice(context, e.message);
     } on PostgrestException catch (e) {
+      final path = _uploadedReceipt;
+      if (path != null) {
+        try {
+          final saved = await widget.client
+              .from('bills')
+              .select('receipt_storage_path')
+              .eq('id', _billId)
+              .single();
+          if (saved['receipt_storage_path'] == path) {
+            refreshBillieReminders();
+            if (mounted) Navigator.of(context).pop(true);
+            return;
+          }
+          await widget.client.storage.from('bill-receipts').remove([path]);
+          _uploadedReceipt = null;
+        } catch (_) {
+          // Keep the upload available for a retry when connectivity returns.
+        }
+      }
       if (mounted) showBillangNotice(context, e.message);
     } catch (_) {
       if (mounted) {
@@ -735,6 +764,22 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
 
                   const SizedBox(height: 18),
 
+                  DropdownButtonFormField<String>(
+                    initialValue: _method,
+                    decoration: const InputDecoration(
+                      labelText: 'Payment method',
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'gcash', child: Text('GCash')),
+                      DropdownMenuItem(value: 'maya', child: Text('Maya')),
+                      DropdownMenuItem(value: 'bank', child: Text('Bank')),
+                      DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                    ],
+                    onChanged: _submitting
+                        ? null
+                        : (value) => setState(() => _method = value!),
+                  ),
+                  const SizedBox(height: 16),
                   // 4. Receipt Upload Container
                   const Text(
                     'Receipt',
