@@ -435,12 +435,45 @@ class _HomeScreenState extends State<HomeScreen> {
     return target.difference(today).inDays;
   }
 
+  Widget _billTile(JsonMap bill) => _BillTile(
+    bill: bill,
+    isCollector: _isCollector,
+    formattedDueDate: _formatShortDate(bill['due_date'] as String),
+    formattedPaidDate: _formatMonthDay(
+      (bill['paid_to_landlord_at'] ?? bill['due_date']) as String,
+    ),
+    daysUntil: _daysUntil(bill['due_date'] as String),
+    onTap: () => _openBill(bill),
+  );
+
+  Widget _billSection(String title, List<JsonMap> bills, String emptyMessage) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        if (bills.isEmpty)
+          BillangCard(
+            child: Text(
+              emptyMessage,
+              style: const TextStyle(color: BillangColors.muted),
+            ),
+          ),
+        for (final bill in bills) ...[
+          _billTile(bill),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
       color: BillangColors.teal,
       onRefresh: _fetchSummary,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         children: [
           if (!widget.billsOnly) ...[
@@ -543,12 +576,14 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Bills',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.3,
+              const Expanded(
+                child: Text(
+                  'Bills',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
               if (_isCollector)
@@ -614,18 +649,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(color: BillangColors.muted, height: 1.4),
               ),
             )
-          else
+          else if (widget.billsOnly) ...[
+            _billSection(
+              'Needs action',
+              _bills
+                  .where((bill) => bill['paid_to_landlord_at'] == null)
+                  .toList(),
+              'No open bills in this room.',
+            ),
+            const SizedBox(height: 16),
+            _billSection(
+              'Settled',
+              _bills
+                  .where((bill) => bill['paid_to_landlord_at'] != null)
+                  .toList(),
+              'Bills paid to the landlord will appear here.',
+            ),
+          ] else
             for (final bill in _bills) ...[
-              _BillTile(
-                bill: bill,
-                isCollector: _isCollector,
-                formattedDueDate: _formatShortDate(bill['due_date'] as String),
-                formattedPaidDate: bill['paid_to_landlord_at'] != null
-                    ? _formatMonthDay(bill['paid_to_landlord_at'] as String)
-                    : _formatMonthDay(bill['due_date'] as String),
-                daysUntil: _daysUntil(bill['due_date'] as String),
-                onTap: () => _openBill(bill),
-              ),
+              _billTile(bill),
               const SizedBox(height: 10),
             ],
         ],
