@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -90,6 +93,8 @@ class _ReminderScreenState extends State<ReminderScreen>
   bool _enabled = false;
   bool _changing = false;
   bool _loading = true;
+  String? _openedBill;
+  String? _deviceToken;
   bool _syncing = false;
   bool _failed = false;
   int _generation = 0;
@@ -144,8 +149,9 @@ class _ReminderScreenState extends State<ReminderScreen>
     final selectedRoom = widget.room['id'];
     try {
       if (supportsPhoneReminders) {
-        final opened = await reminderChannel.invokeMethod<bool>('consumeTap');
-        if (opened == true && mounted) widget.onSelectTab(3);
+        final opened = await reminderChannel.invokeMethod<Object>('consumeTap');
+        if (opened is String) _openedBill = opened;
+        if (_openedBill != null && mounted) widget.onSelectTab(3);
       }
       final enabled =
           supportsPhoneReminders &&
@@ -155,7 +161,7 @@ class _ReminderScreenState extends State<ReminderScreen>
           .select(
             'id,room_id,title,category,total_amount,due_date,paid_to_landlord_at,'
             'bill_shares(user_id,share_amount,confirmed_amount),'
-            'bill_payments(user_id,amount,status,created_at,confirmed_at)',
+            'bill_payments(*)',
           )
           .inFilter('room_id', [for (final room in widget.rooms) room['id']]);
       if (!mounted ||
@@ -164,6 +170,19 @@ class _ReminderScreenState extends State<ReminderScreen>
         return;
       }
 
+      final tapped = rows.where((row) => row['id'] == _openedBill).firstOrNull;
+      _openedBill = null;
+      if (tapped != null) {
+        unawaited(
+          _open((
+            bill: tapped,
+            date: DateTime.now(),
+            message: '',
+            action: null,
+            paid: tapped['paid_to_landlord_at'] != null,
+          )),
+        );
+      }
       final now = DateTime.now();
       final entries = <_Reminder>[];
       final schedules = <Map<String, Object>>[];
@@ -227,17 +246,22 @@ class _ReminderScreenState extends State<ReminderScreen>
         // Collector payment confirmations are shown in the feed alongside payment receipts.
         if (current && !collector) {
           for (final payment in payments.where(
-            (p) => p['user_id'] == _user && p['status'] == 'confirmed',
+            (p) =>
+                p['user_id'] == _user &&
+                (p['status'] == 'confirmed' || p['status'] == 'rejected'),
           )) {
             final date = DateTime.tryParse(
-              payment['confirmed_at'] as String? ?? '',
+              (payment['rejected_at'] ??
+                      payment['confirmed_at'] ??
+                      payment['created_at'])
+                  as String,
             )?.toLocal();
             if (date != null) {
               entries.add((
                 bill: bill,
                 date: date,
                 message:
-                    'Your ${_amount(payment['amount'] as num)} $title contribution was confirmed.',
+                    'Your ${_amount(payment['amount'] as num)} $title contribution was ${payment['status']}.${payment['rejection_reason'] == null ? '' : ' Reason: ${payment['rejection_reason']}'}',
                 action: null,
                 paid: false,
               ));
@@ -251,6 +275,7 @@ class _ReminderScreenState extends State<ReminderScreen>
             schedules.add({
               'key': '${bill['id']}:$offset',
               'time': date.millisecondsSinceEpoch,
+              'due': bill['due_date'] as String,
               'message': offset < 0
                   ? '$title is due in 3 days. Open Billang to check your share.'
                   : offset == 0
@@ -295,6 +320,29 @@ class _ReminderScreenState extends State<ReminderScreen>
         schedules.sort(
           (a, b) => (a['time'] as int).compareTo(b['time'] as int),
         );
+        if (enabled &&
+            schedules.isNotEmpty &&
+            defaultTargetPlatform == TargetPlatform.android) {
+          try {
+            _deviceToken ??= await widget.client.rpc<String>('my_reminder_token');
+          } on PostgrestException catch (error) {
+            if (error.code != 'PGRST202') rethrow;
+            // An older server can still supply the in-app feed.
+            schedules.clear();
+          }
+          if (!mounted ||
+              generation != _generation ||
+              widget.client.auth.currentUser?.id != _user) {
+            return;
+          }
+          for (final item in schedules) {
+            item['token'] = _deviceToken!;
+            item['url'] = const String.fromEnvironment('SUPABASE_URL');
+            item['apiKey'] = const String.fromEnvironment(
+              'SUPABASE_PUBLISHABLE_KEY',
+            );
+          }
+        }
         await reminderChannel.invokeMethod<void>('sync', {
           'user': _user,
           'items': enabled ? schedules.take(60).toList() : [],
@@ -349,7 +397,9 @@ class _ReminderScreenState extends State<ReminderScreen>
 
   Future<void> _open(_Reminder entry) async {
     final client = widget.client;
-    final room = widget.room;
+    final room = Map<String, dynamic>.from(
+      widget.rooms.firstWhere((r) => r['id'] == entry.bill['room_id']) as Map,
+    );
     final select = widget.onSelectTab;
     final due =
         'Due ${_dateLabel(DateTime.parse(entry.bill['due_date'] as String))}';

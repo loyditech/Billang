@@ -32,33 +32,37 @@ void main() {
           authOptions: const AuthClientOptions(autoRefreshToken: false),
           httpClient: MockClient(
             (request) async => http.Response(
-              jsonEncode([
-                {
-                  'id': 'bill-1',
-                  'room_id': 'room-1',
-                  'title': 'Electricity',
-                  'category': 'electricity',
-                  'total_amount': 300,
-                  'due_date': due,
-                  'paid_to_landlord_at': null,
-                  'bill_shares': [
-                    {
-                      'user_id': 'roommate',
-                      'share_amount': 150,
-                      'confirmed_amount': 0,
-                    },
-                  ],
-                  'bill_payments': [
-                    if (paid)
-                      {
-                        'user_id': 'roommate',
-                        'status': 'pending',
-                        'amount': 150,
-                        'created_at': now.toUtc().toIso8601String(),
-                      },
-                  ],
-                },
-              ]),
+              jsonEncode(
+                request.url.path.endsWith('/rpc/my_reminder_token')
+                    ? 'device-token'
+                    : [
+                        {
+                          'id': 'bill-1',
+                          'room_id': 'room-1',
+                          'title': 'Electricity',
+                          'category': 'electricity',
+                          'total_amount': 300,
+                          'due_date': due,
+                          'paid_to_landlord_at': null,
+                          'bill_shares': [
+                            {
+                              'user_id': 'roommate',
+                              'share_amount': 150,
+                              'confirmed_amount': 0,
+                            },
+                          ],
+                          'bill_payments': [
+                            if (paid)
+                              {
+                                'user_id': 'roommate',
+                                'status': 'pending',
+                                'amount': 150,
+                                'created_at': now.toUtc().toIso8601String(),
+                              },
+                          ],
+                        },
+                      ],
+              ),
               200,
               headers: {'content-type': 'application/json'},
               request: request,

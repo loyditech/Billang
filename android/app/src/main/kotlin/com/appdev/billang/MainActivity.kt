@@ -46,7 +46,7 @@ class MainActivity : FlutterActivity() {
                         "consumeTap" -> {
                             val opened = intent.action == BillieReminders.OPEN
                             if (opened) intent.action = Intent.ACTION_MAIN
-                            result.success(opened)
+                            result.success(if (opened) intent.data?.lastPathSegment else null)
                         }
                         "setEnabled" -> {
                             val user = requireNotNull(call.argument<String>("user"))

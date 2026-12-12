@@ -72,12 +72,12 @@ internal object BillieReminders {
             for (item in items) {
                 val key = item["key"] as? String ?: continue
                 val time = (item["time"] as? Number)?.toLong() ?: continue
-                val message = item["message"] as? String ?: continue
+                if (item["message"] !is String) continue
                 // Preserve an existing alarm when Android is delaying it past its target time.
                 if (time <= System.currentTimeMillis() &&
                     previous.optJSONObject(key)?.optLong("time") != time
                 ) continue
-                next.put(key, JSONObject().put("time", time).put("message", message))
+                next.put(key, JSONObject(item))
             }
         }
         prefs.edit().putString(OWNER, user).putString(STORED, next.toString()).apply()
@@ -102,6 +102,27 @@ internal object BillieReminders {
         context.getSystemService(NotificationManager::class.java).cancelAll()
     }
 
+    private fun stillDue(key: String, item: JSONObject): Boolean {
+        return runCatching {
+            val url = java.net.URL(item.getString("url").trimEnd('/') + "/rest/v1/rpc/bill_reminder_due")
+            val connection = url.openConnection() as javax.net.ssl.HttpsURLConnection
+            try {
+                connection.connectTimeout = 2500
+                connection.readTimeout = 3000
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("apikey", item.getString("apiKey"))
+                val body = JSONObject().put("device_token", item.getString("token"))
+                    .put("target_bill", key.substringBefore(':')).put("expected_due", item.getString("due"))
+                connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                connection.responseCode == 200 && connection.inputStream.bufferedReader().use { it.readText().trim() == "true" }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrDefault(false)
+    }
+
     fun receive(context: Context, intent: Intent) {
         val owner = preferences(context).getString(OWNER, null) ?: return
         if (!enabled(context, owner)) return
@@ -118,6 +139,9 @@ internal object BillieReminders {
         if (intent.action != ALERT) return
         val key = intent.data?.lastPathSegment ?: return
         val reminder = reminders.optJSONObject(key) ?: return
+        if (!stillDue(key, reminder)) return
+        if (preferences(context).getString(OWNER, null) != owner || !enabled(context, owner) ||
+            !saved(context).has(key)) return
         val message = reminder.getString("message")
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
@@ -125,6 +149,7 @@ internal object BillieReminders {
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).apply {
             action = OPEN
+            data = Uri.Builder().scheme("billang-reminder").authority("open").appendPath(key.substringBefore(':')).build()
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, ID)
@@ -138,5 +163,10 @@ internal object BillieReminders {
 }
 
 class BillieReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = BillieReminders.receive(context, intent)
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        Thread {
+            try { BillieReminders.receive(context, intent) } finally { pending.finish() }
+        }.start()
+    }
 }
