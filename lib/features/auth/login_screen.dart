@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -120,7 +121,9 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         await client.auth.signInWithOAuth(
           OAuthProvider.google,
-          redirectTo: 'billang://auth-callback',
+          redirectTo: (kIsWeb
+              ? Uri.base.resolve('/').toString()
+              : 'billang://auth-callback'),
         );
       }
     } on AuthException catch (error) {

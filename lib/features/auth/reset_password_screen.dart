@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -63,7 +64,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     try {
       await client.auth.resetPasswordForEmail(
         _email.text.trim(),
-        redirectTo: widget.redirectTo ?? 'billang://auth-callback',
+        redirectTo:
+            widget.redirectTo ??
+            (kIsWeb
+                ? Uri.base.resolve('/').toString()
+                : 'billang://auth-callback'),
       );
 
       if (!mounted) return;
