@@ -1,13 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/auth/onboarding.dart';
-import 'features/rooms/room_setup.dart';
-import 'features/reminders/reminder_notifications.dart';
-
-import 'dart:async';
-
 import 'features/auth/update_password_screen.dart';
+import 'features/reminders/reminder_notifications.dart';
+import 'features/rooms/room_setup.dart';
+import './core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -146,11 +146,11 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: cream,
-        colorScheme: ColorScheme.fromSeed(seedColor: teal),
+        scaffoldBackgroundColor: BillangColors.cream,
+        colorScheme: ColorScheme.fromSeed(seedColor: BillangColors.teal),
         textTheme: ThemeData.light().textTheme.apply(
-          bodyColor: ink,
-          displayColor: ink,
+          bodyColor: BillangColors.ink,
+          displayColor: BillangColors.ink,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -166,7 +166,7 @@ class _MyAppState extends State<MyApp> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: teal, width: 2),
+            borderSide: const BorderSide(color: BillangColors.teal, width: 2),
           ),
         ),
       ),
