@@ -84,28 +84,28 @@ class KwhPerDayScreen extends StatelessWidget {
     final String pillLabel = chartPeriods.length < 2
         ? 'First period'
         : delta > 0
-            ? 'Up about $absDelta%'
-            : delta < 0
-                ? 'Down about $absDelta%'
-                : 'About the same';
+        ? 'Up about $absDelta%'
+        : delta < 0
+        ? 'Down about $absDelta%'
+        : 'About the same';
 
     final IconData pillIcon = chartPeriods.length < 2
         ? Icons.bolt_rounded
         : delta > 0
-            ? Icons.trending_up_rounded
-            : delta < 0
-                ? Icons.trending_down_rounded
-                : Icons.trending_flat_rounded;
+        ? Icons.trending_up_rounded
+        : delta < 0
+        ? Icons.trending_down_rounded
+        : Icons.trending_flat_rounded;
 
     final String billieMessage = chartPeriods.isEmpty
         ? 'Save your first meter reading so I can compare your daily kWh across billing periods.'
         : chartPeriods.length == 1
-            ? 'Your room averaged ${chartPeriods.last.perDay.toStringAsFixed(2)} kWh per day this period. Save your next reading to compare trends.'
-            : delta > 0
-                ? "Your room used about $absDelta% more per day than last period. That's a signal, not proof of waste."
-                : delta < 0
-                    ? 'Your room used about $absDelta% less per day than last period. Nice and steady.'
-                    : 'Your room used about the same kWh per day as last period.';
+        ? 'Your room averaged ${chartPeriods.last.perDay.toStringAsFixed(2)} kWh per day this period. Save your next reading to compare trends.'
+        : delta > 0
+        ? "Your room used about $absDelta% more per day than last period. That's a signal, not proof of waste."
+        : delta < 0
+        ? 'Your room used about $absDelta% less per day than last period. Nice and steady.'
+        : 'Your room used about the same kWh per day as last period.';
 
     final listView = ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -141,6 +141,7 @@ class KwhPerDayScreen extends StatelessWidget {
                       letterSpacing: -0.5,
                       height: 1.1,
                       color: BillangColors.ink,
+                      fontFamily: 'Baloo 2',
                     ),
                   ),
                   SizedBox(height: 4),
@@ -234,7 +235,9 @@ class KwhPerDayScreen extends StatelessWidget {
                         if (i > 0) const SizedBox(width: 18),
                         Expanded(
                           child: _UsageBarColumn(
-                            valueText: chartPeriods[i].perDay.toStringAsFixed(2),
+                            valueText: chartPeriods[i].perDay.toStringAsFixed(
+                              2,
+                            ),
                             fraction: (chartPeriods[i].perDay / maxPerDay)
                                 .clamp(0.25, 1.0),
                             isLatest: i == chartPeriods.length - 1,
@@ -432,7 +435,7 @@ class _BillieExplainsCard extends StatelessWidget {
       color: BillangColors.goldSoft,
       boldBorder: true,
       raised: true,
-      padding: const EdgeInsets.fromLTRB(8, 14, 14, 14),
+      padding: const EdgeInsets.fromLTRB(8, 14, 14, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -446,30 +449,33 @@ class _BillieExplainsCard extends StatelessWidget {
           ),
           const SizedBox(width: 2),
           Expanded(
-            child: _BillieSpeechBubble(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'BILLIE EXPLAINS',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
-                      color: BillangColors.teal,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _BillieSpeechBubble(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'BILLIE EXPLAINS',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
+                        color: BillangColors.teal,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    message,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      height: 1.32,
-                      color: BillangColors.ink,
+                    const SizedBox(height: 6),
+                    Text(
+                      message,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.32,
+                        color: BillangColors.ink,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
