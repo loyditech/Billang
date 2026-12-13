@@ -1,6 +1,7 @@
 # Miscellaneous
 *.class
 *.log
+/config.local.json
 *.pyc
 *.swp
 .DS_Store
@@ -31,6 +32,8 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/android/build/
+/android/.kotlin/
 /coverage/
 
 # Symbolication related
@@ -46,3 +49,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase
+supabase/.temp/

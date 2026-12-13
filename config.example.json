@@ -1,0 +1,6 @@
+{
+  "SUPABASE_URL": "https://YOUR_PROJECT_REF.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_REPLACE_ME",
+  "BILLANG_DS_API_URL": "http://localhost:8012",
+  "BILLANG_AI_API_URL": "http://localhost:8013"
+}
