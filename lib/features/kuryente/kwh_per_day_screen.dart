@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/billang_widgets.dart';
 import '../../core/widgets/billie_artwork.dart';
+import 'kuryente_insights_screen.dart';
 import 'kuryente_models.dart';
 
 class KwhPerDayScreen extends StatelessWidget {
@@ -157,6 +158,19 @@ class KwhPerDayScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
+        if (!loading && readings.isNotEmpty) ...[
+          BillangButton(
+            label: 'Electricity insights',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => KuryenteInsightsScreen(
+                  readings: List.unmodifiable(readings),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (loading && readings.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 48),

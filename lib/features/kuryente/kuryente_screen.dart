@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_helpers.dart';
 import '../../core/widgets/billang_widgets.dart';
+import '../../tipid/tipid_screen.dart';
 import 'kuryente_models.dart';
 import 'kwh_per_day_screen.dart';
 
@@ -45,6 +46,7 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
   bool _showPerDayScreen = false;
 
   int _memberCount = 1;
+  int _summaryRequest = 0;
   var _readings = <KuryentePeriod>[];
 
   static String _extractRoomId(JsonMap room) {
@@ -81,6 +83,9 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
   void didUpdateWidget(covariant KuryenteScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_extractRoomId(oldWidget.room) != _extractRoomId(widget.room)) {
+      // Do not expose a different room's history to the insights route.
+      _readings = [];
+      _memberCount = 1;
       _fetchKuryenteData(prefillForm: true);
     }
   }
@@ -100,6 +105,8 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
 
   Future<void> _fetchKuryenteData({bool prefillForm = false}) async {
     final targetRoomId = _roomId;
+    final request = ++_summaryRequest;
+    bool isCurrent() => mounted && request == _summaryRequest;
     if (targetRoomId.isEmpty) {
       if (mounted) setState(() => _loading = false);
       return;
@@ -111,7 +118,7 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
         'billang_kuryente_summary',
         params: {'target_room': targetRoomId},
       );
-      if (!mounted) return;
+      if (!isCurrent()) return;
 
       final data = JsonMap.from(raw as Map);
       final count = (data['member_count'] as num?)?.toInt() ?? 1;
@@ -149,21 +156,24 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
         }
       });
     } on PostgrestException catch (e) {
-      if (mounted) showBillangNotice(context, e.message);
+      if (mounted && request == _summaryRequest) {
+        showBillangNotice(context, e.message);
+      }
     } catch (_) {
+      if (!isCurrent()) return;
       // Fallback: still fetch live member count from billang_roster if summary RPC isn't deployed yet
       try {
         final dynamic rawRoster = await widget.client.rpc<dynamic>(
           'billang_roster',
           params: {'target_room': targetRoomId},
         );
-        if (mounted && rawRoster is Iterable) {
+        if (isCurrent() && rawRoster is Iterable) {
           final len = rawRoster.length;
           setState(() => _memberCount = len < 1 ? 1 : len);
         }
       } catch (_) {}
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (isCurrent()) setState(() => _loading = false);
     }
   }
 
@@ -412,6 +422,13 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
             ],
           ),
           const SizedBox(height: 18),
+          BillangButton(
+            label: 'Savings planner',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const TipidScreen()),
+            ),
+          ),
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -635,12 +652,16 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      '${_formatCommas(_kwhUsed)} kWh in $_daysCount ${_daysCount == 1 ? 'day' : 'days'}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        '${_formatCommas(_kwhUsed)} kWh in $_daysCount ${_daysCount == 1 ? 'day' : 'days'}',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
