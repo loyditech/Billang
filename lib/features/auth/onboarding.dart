@@ -1,94 +1,12 @@
-import 'dart:ui' as ui;
-
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
-
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/billie_artwork.dart';
 import 'login_screen.dart';
-
-const cream = Color(0xFFFBF5E9);
-const teal = Color(0xFF117C76);
-const ink = Color(0xFF321C17);
 
 void notice(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-
-/// Billie artwork from the user-supplied character sheet. Cropping is performed
-/// at render time so the original artwork remains unchanged in the repository.
-class BillieArtwork extends StatefulWidget {
-  const BillieArtwork({this.small = false, super.key});
-  final bool small;
-  @override
-  State<BillieArtwork> createState() => _BillieArtworkState();
-}
-
-class _BillieArtworkState extends State<BillieArtwork> {
-  ui.Image? image;
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load() async {
-    final bytes = await rootBundle.load(
-      'assets/images/billie_character_sheet.png',
-    );
-    final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
-    codec.dispose();
-    if (!mounted) {
-      frame.image.dispose();
-      return;
-    }
-    setState(() => image = frame.image);
-  }
-
-  @override
-  void dispose() {
-    image?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    image: true,
-    label: 'Billie waving hello',
-    child: Padding(
-      padding: EdgeInsets.all(widget.small ? 0 : 16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(widget.small ? 22 : 32),
-        child: CustomPaint(
-          painter: _Artwork(image),
-          child: const SizedBox.expand(),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Artwork extends CustomPainter {
-  _Artwork(this.image);
-  final ui.Image? image;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (image == null) return;
-    final source = image!;
-    final crop = Rect.fromLTWH(0, 0, source.width / 2, source.height * 0.475);
-    final fitted = applyBoxFit(BoxFit.contain, crop.size, size);
-    canvas.drawColor(Colors.white, BlendMode.srcOver);
-    canvas.drawImageRect(
-      source,
-      crop,
-      Alignment.center.inscribe(fitted.destination, Offset.zero & size),
-      Paint()..filterQuality = FilterQuality.high,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Artwork oldDelegate) => image != oldDelegate.image;
-}
 
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
@@ -105,11 +23,11 @@ class PrimaryButton extends StatelessWidget {
     child: FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: teal,
+        backgroundColor: BillangColors.teal,
         foregroundColor: Colors.white,
-        side: const BorderSide(color: ink, width: 2),
+        side: const BorderSide(color: BillangColors.ink, width: 2),
         elevation: 2,
-        shadowColor: ink,
+        shadowColor: BillangColors.ink,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       ),
@@ -138,7 +56,7 @@ class WelcomeScreen extends StatelessWidget {
                       Container(
                         clipBehavior: Clip.antiAlias,
                         decoration: const BoxDecoration(
-                          color: teal,
+                          color: BillangColors.teal,
                           borderRadius: BorderRadius.vertical(
                             bottom: Radius.circular(40),
                           ),
@@ -158,14 +76,13 @@ class WelcomeScreen extends StatelessWidget {
                                     width: 38,
                                     height: 38,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFFFBE24),
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: ink),
-                                    ),
-                                    child: const Icon(
-                                      Icons.receipt_long_outlined,
-                                      color: ink,
-                                      size: 22,
+                                      image: const DecorationImage(
+                                        image: AssetImage(
+                                          'assets/icon/app_icon.png',
+                                        ),
+                                        fit: BoxFit.cover,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -175,14 +92,25 @@ class WelcomeScreen extends StatelessWidget {
                                       color: Colors.white,
                                       fontWeight: FontWeight.w900,
                                       fontSize: 25,
+                                      fontFamily: 'Baloo 2',
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const AspectRatio(
+                            AspectRatio(
                               aspectRatio: 225 / 220,
-                              child: BillieArtwork(),
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                                child: Semantics(
+                                  image: true,
+                                  label: 'Billie waving hello',
+                                  child: BillieArtwork(
+                                    pose: BilliePose.wave,
+                                    transparentBackground: true,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -224,7 +152,7 @@ class WelcomeScreen extends StatelessWidget {
                                 child: const Text(
                                   'I already have an account',
                                   style: TextStyle(
-                                    color: teal,
+                                    color: BillangColors.teal,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -362,7 +290,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           if (!widget.login) ...[
                             const LinearProgressIndicator(
                               value: 0.5,
-                              color: teal,
+                              color: BillangColors.teal,
                             ),
                             const SizedBox(height: 8),
                             const Text('First Step · Account'),
@@ -378,16 +306,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                     Text(
                                       widget.login
                                           ? 'Welcome back.'
-                                          : 'Gawa tayo ng\naccount.',
-                                      style: TextStyle(
+                                          : 'Gawa tayo ng account.',
+                                      style: const TextStyle(
                                         fontSize: 29,
                                         height: 1.12,
+                                        fontFamily: 'Baloo 2',
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: -0.7,
                                       ),
                                     ),
-                                    SizedBox(height: 12),
-                                    Text(
+                                    const SizedBox(height: 12),
+                                    const Text(
                                       'One sign-in for all your dorm bills.',
                                       style: TextStyle(
                                         fontSize: 13,
@@ -397,11 +326,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   ],
                                 ),
                               ),
-                              SizedBox(width: 12),
-                              SizedBox(
+                              const SizedBox(width: 12),
+                              Container(
                                 width: 94,
                                 height: 96,
-                                child: BillieArtwork(small: true),
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  color: BillangColors.goldSoft,
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(
+                                    color: BillangColors.borderSoft,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Semantics(
+                                  image: true,
+                                  label: 'Billie waving hello',
+                                  child: const BillieArtwork(
+                                    pose: BilliePose.wave,
+                                    transparentBackground: true,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -461,6 +406,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             onChanged: (_) => setState(() {}),
                             onFieldSubmitted: (_) => submit(),
                             decoration: InputDecoration(
+                              hintText: '••••••••',
                               suffixIcon: IconButton(
                                 tooltip: hidden
                                     ? 'Show password'
@@ -488,17 +434,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                     ? Icons.check
                                     : Icons.info_outline,
                                 size: 14,
-                                color: teal,
+                                color: BillangColors.teal,
                               ),
                               const SizedBox(width: 6),
                               const Text(
                                 'At least 8 characters',
-                                style: TextStyle(fontSize: 11, color: teal),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: BillangColors.teal,
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 36),
-                          const Spacer(),
+                          const SizedBox(height: 24),
                           PrimaryButton(
                             onPressed: busy ? null : submit,
                             title: busy
@@ -526,7 +474,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   child: const Text(
                                     'Log in',
                                     style: TextStyle(
-                                      color: teal,
+                                      color: BillangColors.teal,
                                       decoration: TextDecoration.underline,
                                       fontWeight: FontWeight.w700,
                                     ),
