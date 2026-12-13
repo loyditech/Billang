@@ -425,6 +425,7 @@ class _PayLandlordScreenState extends State<PayLandlordScreen> {
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
                   color: BillangColors.ink,
+                  fontFamily: 'Baloo 2',
                   height: 1.1,
                 ),
               ),

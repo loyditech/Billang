@@ -378,6 +378,7 @@ class _KuryenteScreenState extends State<KuryenteScreen> {
                         letterSpacing: -0.6,
                         height: 1.1,
                         color: BillangColors.ink,
+                        fontFamily: 'Baloo 2',
                       ),
                     ),
                     SizedBox(height: 4),

@@ -324,7 +324,9 @@ class _ReminderScreenState extends State<ReminderScreen>
             schedules.isNotEmpty &&
             defaultTargetPlatform == TargetPlatform.android) {
           try {
-            _deviceToken ??= await widget.client.rpc<String>('my_reminder_token');
+            _deviceToken ??= await widget.client.rpc<String>(
+              'my_reminder_token',
+            );
           } on PostgrestException catch (error) {
             if (error.code != 'PGRST202') rethrow;
             // An older server can still supply the in-app feed.
@@ -594,25 +596,26 @@ class _ReminderCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 46,
-          height: 46,
-          clipBehavior: Clip.antiAlias,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: const Color(0xFFF6E7C9),
-            border: Border.all(color: _ink, width: 2),
+            border: Border.all(color: _ink, width: 1),
           ),
-          child: Transform.scale(
-            scale: 1.6,
-            alignment: Alignment.topCenter,
-            child: BillieArtwork(
-              pose: entry.paid
-                  ? BilliePose.paid
-                  : entry.date.isBefore(_day(DateTime.now())) &&
-                        entry.action != null
-                  ? BilliePose.overdue
-                  : BilliePose.calendar,
-              transparentBackground: true,
+          child: ClipOval(
+            child: Transform.scale(
+              scale: 1.25,
+              alignment: const Alignment(-0.15, -0.55),
+              child: BillieArtwork(
+                pose: entry.paid
+                    ? BilliePose.paid
+                    : entry.date.isBefore(_day(DateTime.now())) &&
+                          entry.action != null
+                    ? BilliePose.overdue
+                    : BilliePose.calendar,
+                transparentBackground: true,
+              ),
             ),
           ),
         ),

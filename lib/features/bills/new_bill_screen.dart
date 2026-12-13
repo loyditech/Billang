@@ -223,6 +223,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: BillangColors.ink,
+                          fontFamily: 'Baloo 2',
                         ),
                       ),
                     ],

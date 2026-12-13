@@ -490,6 +490,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.6,
                           height: 1.1,
+                          fontFamily: 'Baloo 2',
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -580,9 +581,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   'Bills',
                   style: TextStyle(
-                    fontSize: 19,
+                    fontSize: 29,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.3,
+                    fontFamily: 'Baloo 2',
                   ),
                 ),
               ),
@@ -698,13 +700,13 @@ class _BillieReminderCard extends StatelessWidget {
       color: BillangColors.goldSoft,
       boldBorder: true,
       raised: true,
-      padding: const EdgeInsets.fromLTRB(8, 14, 14, 14),
+      padding: const EdgeInsets.fromLTRB(6, 12, 14, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           const SizedBox(
-            width: 108,
-            height: 152,
+            width: 112,
+            height: 158,
             child: BillieArtwork(
               pose: BilliePose.calendar,
               transparentBackground: true,
@@ -712,37 +714,40 @@ class _BillieReminderCard extends StatelessWidget {
           ),
           const SizedBox(width: 2),
           Expanded(
-            child: _BillieSpeechBubble(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'PAALALA NI BILLIE',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
-                      color: BillangColors.teal,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _BillieSpeechBubble(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'PAALALA NI BILLIE',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
+                        color: BillangColors.teal,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    message,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      height: 1.32,
-                      color: BillangColors.ink,
+                    const SizedBox(height: 6),
+                    Text(
+                      message,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.32,
+                        color: BillangColors.ink,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  BillangButton(
-                    label: buttonLabel,
-                    onPressed: onPressed,
-                    height: 40,
-                    fontSize: 14,
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    BillangButton(
+                      label: buttonLabel,
+                      onPressed: onPressed,
+                      height: 40,
+                      fontSize: 14,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
