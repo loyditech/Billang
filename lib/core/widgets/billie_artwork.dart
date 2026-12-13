@@ -68,9 +68,8 @@ class _BillieArtworkState extends State<BillieArtwork> {
     final pixels = byteData.buffer.asUint8List();
     final halfW = width ~/ 2;
     final cropH = (height * 0.48).toInt();
+    final bottomY = (height * 0.51).toInt();
 
-    // Flood-fill the outer background inside each pose's crop bounds so
-    // interior whites (collar, eyes, calendar) stay white.
     void clearOuterWhite(int minX, int maxX, int minY, int maxY) {
       final visited = Uint8List(width * height);
       final queue = Queue<int>();
@@ -126,6 +125,8 @@ class _BillieArtworkState extends State<BillieArtwork> {
 
     clearOuterWhite(4, halfW - 4, 4, cropH - 4);
     clearOuterWhite(halfW + 4, width - 4, 4, cropH - 4);
+    clearOuterWhite(4, halfW - 4, bottomY + 4, height - 4);
+    clearOuterWhite(halfW + 4, width - 4, bottomY + 4, height - 4);
 
     final completer = Completer<ui.Image>();
     ui.decodeImageFromPixels(
@@ -168,19 +169,18 @@ class _BilliePainter extends CustomPainter {
     if (image == null) return;
     final src = image!;
 
-    // Each pose occupies one quadrant of the character sheet.
     final crop = switch (pose) {
       BilliePose.wave => Rect.fromLTWH(
         0,
         0,
         src.width * 0.5,
-        src.height * 0.48,
+        src.height * 0.465, 
       ),
       BilliePose.calendar => Rect.fromLTWH(
         src.width * 0.5,
         0,
         src.width * 0.5,
-        src.height * 0.48,
+        src.height * 0.465,
       ),
       BilliePose.overdue => Rect.fromLTWH(
         0,
