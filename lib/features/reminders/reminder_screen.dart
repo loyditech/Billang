@@ -601,7 +601,7 @@ class _ReminderCard extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: const Color(0xFFF6E7C9),
-            border: Border.all(color: _ink, width: 2),
+            border: Border.all(color: _ink, width: 1),
           ),
           child: ClipOval(
             child: Transform.scale(
