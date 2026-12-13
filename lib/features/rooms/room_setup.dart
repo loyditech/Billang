@@ -116,7 +116,10 @@ class _RoomSetupState extends State<RoomSetup> {
     if (busy) return;
     final code = invite.text.trim().toUpperCase();
     if (!RegExp(r'^BLG-[0-9A-F]{12}$').hasMatch(code)) {
-      showBillangNotice(context, 'Enter the full invite code from your collector.');
+      showBillangNotice(
+        context,
+        'Enter the full invite code from your collector.',
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -221,10 +224,7 @@ class _RoomSetupState extends State<RoomSetup> {
                           ),
                   ),
                 if (room != null && loadError == null)
-                  BillangBottomNav(
-                    currentIndex: tabIndex,
-                    onSelect: selectTab,
-                  ),
+                  BillangBottomNav(currentIndex: tabIndex, onSelect: selectTab),
               ],
             ),
           ),
@@ -277,12 +277,12 @@ class _RoomSetupState extends State<RoomSetup> {
             children: [
               const _RoomIcon(icon: Icons.add, color: BillangColors.gold),
               const SizedBox(width: 12),
-              Expanded(
+              const Expanded(
                 child: _CardHeading(
                   title: 'Create a room',
                   subtitle: 'You collect from roommates and pay the landlord.',
                   badge: 'You become the collector',
-                  badgeColor: BillangColors.gold.withValues(alpha: 0.35),
+                  badgeColor: BillangColors.goldSoft,
                 ),
               ),
               const Icon(Icons.chevron_right, color: BillangColors.ink),
@@ -410,39 +410,47 @@ class _RoomSetupState extends State<RoomSetup> {
       const SizedBox(height: 14),
       _RoomCard(
         raised: true,
-        color: BillangColors.gold.withValues(alpha: 0.25),
+        color: BillangColors.goldSoft,
+        padding: const EdgeInsets.fromLTRB(6, 12, 14, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             const SizedBox(
-              width: 85,
-              height: 90,
-              child: BillieArtwork(),
+              width: 96,
+              height: 112,
+              child: BillieArtwork(transparentBackground: true),
             ),
-            const SizedBox(width: 9),
+            const SizedBox(width: 2),
             Expanded(
-              child: _RoomCard(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'BILLIE SAYS',
-                      style: TextStyle(
-                        color: BillangColors.teal,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _BillieSpeechBubble(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'BILLIE SAYS',
+                        style: TextStyle(
+                          color: BillangColors.teal,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isCollector
-                          ? 'Share the code below. You’re the collector, so you’ll confirm payments.'
-                          : 'You’re in! Your collector will confirm payments for the room.',
-                      style: _label,
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        isCollector
+                            ? 'Share the code below. You’re the collector, so you’ll confirm payments.'
+                            : 'You’re in! Your collector will confirm payments for the room.',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.32,
+                          color: BillangColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -550,7 +558,9 @@ class _RoomSetupState extends State<RoomSetup> {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: isCollector ? BillangColors.gold : BillangColors.mint,
+            backgroundColor: isCollector
+                ? BillangColors.gold
+                : BillangColors.mint,
             foregroundColor: BillangColors.ink,
             child: Text(initials),
           ),
@@ -589,7 +599,8 @@ class _RoomSetupState extends State<RoomSetup> {
       await Clipboard.setData(ClipboardData(text: code));
       if (mounted) showBillangNotice(context, message);
     } catch (_) {
-      if (mounted) showBillangNotice(context, 'Could not copy the invite code.');
+      if (mounted)
+        showBillangNotice(context, 'Could not copy the invite code.');
     }
   }
 
@@ -626,12 +637,10 @@ const _heading = TextStyle(
   fontSize: 27,
   height: 1.1,
   color: BillangColors.ink,
+  fontFamily: 'Baloo 2',
   fontWeight: FontWeight.w900,
 );
-const _label = TextStyle(
-  color: BillangColors.ink,
-  fontWeight: FontWeight.w700,
-);
+const _label = TextStyle(color: BillangColors.ink, fontWeight: FontWeight.w700);
 
 class _RoomCard extends StatelessWidget {
   const _RoomCard({
@@ -670,6 +679,81 @@ class _RoomCard extends StatelessWidget {
   );
 }
 
+class _BillieSpeechBubble extends StatelessWidget {
+  const _BillieSpeechBubble({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _SpeechBubblePainter(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 12, 14, 12),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _SpeechBubblePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tailWidth = 10.0;
+    const radius = 20.0;
+    const tailHeight = 18.0;
+
+    final left = tailWidth;
+    final right = size.width;
+    final top = 0.0;
+    final bottom = size.height;
+    final tailCenterY = (bottom - 28).clamp(radius + 14, bottom - radius - 10);
+
+    final path = Path()
+      ..moveTo(left + radius, top)
+      ..lineTo(right - radius, top)
+      ..arcToPoint(
+        Offset(right, top + radius),
+        radius: const Radius.circular(radius),
+      )
+      ..lineTo(right, bottom - radius)
+      ..arcToPoint(
+        Offset(right - radius, bottom),
+        radius: const Radius.circular(radius),
+      )
+      ..lineTo(left + radius, bottom)
+      ..arcToPoint(
+        Offset(left, bottom - radius),
+        radius: const Radius.circular(radius),
+      )
+      ..lineTo(left, tailCenterY + tailHeight / 2)
+      ..lineTo(0, tailCenterY)
+      ..lineTo(left, tailCenterY - tailHeight / 2)
+      ..lineTo(left, top + radius)
+      ..arcToPoint(
+        Offset(left + radius, top),
+        radius: const Radius.circular(radius),
+      )
+      ..close();
+
+    final fillPaint = Paint()
+      ..color = BillangColors.paper
+      ..style = PaintingStyle.fill;
+
+    final borderPaint = Paint()
+      ..color = BillangColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(path, fillPaint);
+    canvas.drawPath(path, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _Badge extends StatelessWidget {
   const _Badge(this.text, {required this.color});
   final String text;
@@ -705,7 +789,9 @@ class _RoomIcon extends StatelessWidget {
     ),
     child: Icon(
       icon,
-      color: color == BillangColors.mint ? BillangColors.teal : BillangColors.ink,
+      color: color == BillangColors.mint
+          ? BillangColors.teal
+          : BillangColors.ink,
     ),
   );
 }
@@ -761,10 +847,8 @@ class _CreateRoomDialogState extends State<_CreateRoomDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).pop((
-      name: _nameController.text.trim(),
-      capacity: _capacity,
-    ));
+    Navigator.of(context)
+        .pop((name: _nameController.text.trim(), capacity: _capacity));
   }
 
   @override
@@ -799,10 +883,7 @@ class _CreateRoomDialogState extends State<_CreateRoomDialog> {
               ),
               items: [
                 for (var count = 2; count <= 15; count++)
-                  DropdownMenuItem(
-                    value: count,
-                    child: Text('$count people'),
-                  ),
+                  DropdownMenuItem(value: count, child: Text('$count people')),
               ],
               onChanged: (value) {
                 if (value != null) setState(() => _capacity = value);
