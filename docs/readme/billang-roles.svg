@@ -1,0 +1,295 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
+<title id="title">Billang Roommate and Collector Roles</title>
+<desc id="desc">Two distinct student character illustrations representing a regular roommate and a collector with additional bill-management permissions.</desc>
+
+<defs>
+  <style>
+    .outline { stroke:#493A35; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+    .small { font-family:Arial,sans-serif; font-size:15px; fill:#756657; }
+    .role { font-family:Arial,sans-serif; font-size:25px; font-weight:800; letter-spacing:1px; }
+    .detail { font-family:Arial,sans-serif; font-size:14px; fill:#756657; }
+  </style>
+</defs>
+
+<!-- BACKGROUND -->
+<rect width="1200" height="440" rx="28" fill="#FFF9EF"/>
+
+<text x="600" y="48" text-anchor="middle"
+ font-family="Arial,sans-serif" font-size="14"
+ font-weight="700" letter-spacing="3" fill="#A47743">
+ TWO ROOMMATES. ONE SHARED GOAL.
+</text>
+
+<text x="600" y="76" text-anchor="middle"
+ font-family="Arial,sans-serif" font-size="13" fill="#88796B">
+ Making shared dormitory expenses easier to manage together.
+</text>
+
+<!-- ROOMMATE CARD -->
+<g transform="translate(45 105)">
+  <rect width="540" height="285" rx="25" fill="#E8F2EC"/>
+  <rect x="2" y="2" width="536" height="281" rx="23"
+        fill="none" stroke="#C8DDD0" stroke-width="1.5"/>
+
+  <circle cx="130" cy="140" r="105" fill="#D0E5D9"/>
+  <circle cx="55" cy="52" r="8" fill="#C68B58"/>
+  <circle cx="208" cy="65" r="5" fill="#A47778"/>
+  <path d="M38 220 Q55 205 72 220" fill="none"
+        stroke="#A4C8B2" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- ROOMMATE CHARACTER -->
+  <g transform="translate(22 20)">
+
+    <!-- Back hair -->
+    <path d="M63 76 Q42 25 91 16 Q145 9 154 64
+             L147 139 L65 139 Z"
+          fill="#49352F" class="outline"/>
+
+    <!-- Neck -->
+    <path d="M91 117 L91 145 L119 145 L119 112"
+          fill="#D99E7D" class="outline"/>
+
+    <!-- Body / teal jacket -->
+    <path d="M42 250 Q46 183 76 158
+             Q94 145 108 145
+             Q151 149 169 183
+             L180 250 Z"
+          fill="#367E75" class="outline"/>
+
+    <!-- Inner shirt -->
+    <path d="M88 153 L110 182 L132 153"
+          fill="#FFF5E7" class="outline"/>
+
+    <!-- Jacket details -->
+    <path d="M108 182 L108 249 M77 173 L66 215"
+          fill="none" stroke="#245E58" stroke-width="3"/>
+    <circle cx="119" cy="204" r="3" fill="#F4D7AD"/>
+    <circle cx="119" cy="222" r="3" fill="#F4D7AD"/>
+
+    <!-- Face -->
+    <ellipse cx="107" cy="83" rx="43" ry="51"
+             fill="#E9B18C" class="outline"/>
+
+    <!-- Curly hair -->
+    <path d="M65 74
+             Q48 53 66 39
+             Q67 14 92 23
+             Q108 4 126 23
+             Q150 22 150 48
+             Q167 61 147 81
+             Q137 64 128 61
+             Q111 72 97 58
+             Q82 77 65 74 Z"
+          fill="#49352F" class="outline"/>
+
+    <circle cx="67" cy="45" r="11" fill="#49352F"/>
+    <circle cx="87" cy="29" r="12" fill="#49352F"/>
+    <circle cx="112" cy="23" r="11" fill="#49352F"/>
+    <circle cx="135" cy="37" r="12" fill="#49352F"/>
+
+    <!-- Ears -->
+    <ellipse cx="64" cy="91" rx="8" ry="12"
+             fill="#E9B18C" class="outline"/>
+    <ellipse cx="150" cy="91" rx="8" ry="12"
+             fill="#E9B18C" class="outline"/>
+
+    <!-- Eyes -->
+    <path d="M87 87 Q94 82 100 87
+             M119 87 Q126 82 132 87"
+          fill="none" stroke="#493A35" stroke-width="3"
+          stroke-linecap="round"/>
+
+    <!-- Nose and smile -->
+    <path d="M108 91 L105 102 L111 103"
+          fill="none" stroke="#B77760" stroke-width="2"
+          stroke-linecap="round"/>
+    <path d="M97 114 Q109 124 122 113"
+          fill="none" stroke="#945A4B" stroke-width="2.5"
+          stroke-linecap="round"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="84" cy="104" rx="7" ry="4" fill="#D98E80" opacity=".45"/>
+    <ellipse cx="132" cy="104" rx="7" ry="4" fill="#D98E80" opacity=".45"/>
+
+    <!-- Arm holding phone -->
+    <path d="M148 178 Q179 185 180 207"
+          fill="none" stroke="#367E75" stroke-width="18"
+          stroke-linecap="round"/>
+    <path d="M180 207 Q174 218 165 214"
+          fill="none" stroke="#E9B18C" stroke-width="13"
+          stroke-linecap="round"/>
+
+    <!-- Phone -->
+    <g transform="translate(158 188) rotate(9)">
+      <rect width="43" height="70" rx="8" fill="#493A35"/>
+      <rect x="4" y="6" width="35" height="57" rx="5" fill="#F8F3E9"/>
+      <rect x="10" y="15" width="23" height="8" rx="3" fill="#D0E5D9"/>
+      <path d="M11 33 H32 M11 40 H29"
+            stroke="#B8A99A" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="21" cy="53" r="6" fill="#367E75"/>
+      <path d="M18 53 L20 55 L24 50"
+            fill="none" stroke="white" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Roommate text -->
+  <g transform="translate(245 49)">
+    <rect width="113" height="25" rx="12" fill="#D1E6D9"/>
+    <text x="56" y="17" text-anchor="middle"
+          font-family="Arial,sans-serif" font-size="11"
+          font-weight="700" letter-spacing="1" fill="#28756F">
+      ROOM MEMBER
+    </text>
+
+    <text x="0" y="64" class="role" fill="#205E59">ROOMMATE</text>
+    <text x="0" y="96" class="detail">Keeps their share in check.</text>
+
+    <circle cx="6" cy="132" r="4" fill="#438C80"/>
+    <text x="19" y="137" class="small">Views shared utility bills</text>
+
+    <circle cx="6" cy="165" r="4" fill="#438C80"/>
+    <text x="19" y="170" class="small">Submits contribution records</text>
+
+    <circle cx="6" cy="198" r="4" fill="#438C80"/>
+    <text x="19" y="203" class="small">Checks balances and receipts</text>
+  </g>
+</g>
+
+<!-- COLLECTOR CARD -->
+<g transform="translate(615 105)">
+  <rect width="540" height="285" rx="25" fill="#F8EBD8"/>
+  <rect x="2" y="2" width="536" height="281" rx="23"
+        fill="none" stroke="#E7D0B2" stroke-width="1.5"/>
+
+  <circle cx="130" cy="140" r="105" fill="#F0DCC1"/>
+  <circle cx="55" cy="52" r="8" fill="#A47778"/>
+  <circle cx="208" cy="65" r="5" fill="#C68B58"/>
+  <path d="M38 220 Q55 205 72 220" fill="none"
+        stroke="#D9B98E" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- COLLECTOR CHARACTER -->
+  <g transform="translate(22 20)">
+
+    <!-- Long hair behind shoulders -->
+    <path d="M63 80 Q42 25 94 17
+             Q147 15 154 69
+             L158 160 L143 190
+             L64 183 L55 139 Z"
+          fill="#302C39" class="outline"/>
+
+    <!-- Neck -->
+    <path d="M91 117 L91 145 L120 145 L120 113"
+          fill="#C98769" class="outline"/>
+
+    <!-- Body / plum sweater -->
+    <path d="M42 250 Q45 181 76 158
+             Q95 146 109 145
+             Q150 148 170 183
+             L180 250 Z"
+          fill="#987486" class="outline"/>
+
+    <!-- Sweater collar -->
+    <path d="M78 157 Q109 183 139 157"
+          fill="none" stroke="#D7B6C5" stroke-width="5"
+          stroke-linecap="round"/>
+
+    <!-- Sweater details -->
+    <path d="M64 200 L64 238 M151 200 L151 238"
+          stroke="#795B70" stroke-width="3"/>
+
+    <!-- Face -->
+    <ellipse cx="107" cy="83" rx="43" ry="51"
+             fill="#D99D78" class="outline"/>
+
+    <!-- Long hair and side part -->
+    <path d="M64 81 Q44 31 88 19
+             Q127 2 148 35
+             Q166 58 148 104
+             Q144 77 133 63
+             Q119 49 103 53
+             Q84 58 64 81 Z"
+          fill="#302C39" class="outline"/>
+
+    <!-- Side hair lock -->
+    <path d="M65 73 Q48 111 68 153
+             L79 166 L82 121 Z"
+          fill="#302C39" class="outline"/>
+
+    <!-- Hair bun -->
+    <circle cx="145" cy="32" r="19"
+            fill="#302C39" class="outline"/>
+    <circle cx="151" cy="27" r="5" fill="#514456"/>
+
+    <!-- Eyes with glasses -->
+    <circle cx="89" cy="88" r="13"
+            fill="none" stroke="#493A35" stroke-width="2.5"/>
+    <circle cx="125" cy="88" r="13"
+            fill="none" stroke="#493A35" stroke-width="2.5"/>
+    <path d="M102 87 L112 87"
+          stroke="#493A35" stroke-width="2.5"/>
+    <circle cx="89" cy="88" r="3" fill="#493A35"/>
+    <circle cx="125" cy="88" r="3" fill="#493A35"/>
+
+    <!-- Nose and smile -->
+    <path d="M108 93 L105 104 L111 105"
+          fill="none" stroke="#B77760" stroke-width="2"
+          stroke-linecap="round"/>
+    <path d="M97 115 Q109 122 122 113"
+          fill="none" stroke="#945A4B" stroke-width="2.5"
+          stroke-linecap="round"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="79" cy="106" rx="7" ry="4" fill="#D98E80" opacity=".45"/>
+    <ellipse cx="135" cy="106" rx="7" ry="4" fill="#D98E80" opacity=".45"/>
+
+    <!-- Arm holding clipboard -->
+    <path d="M148 177 Q174 180 179 201"
+          fill="none" stroke="#987486" stroke-width="18"
+          stroke-linecap="round"/>
+    <path d="M179 201 Q175 212 164 214"
+          fill="none" stroke="#D99D78" stroke-width="13"
+          stroke-linecap="round"/>
+
+    <!-- Clipboard -->
+    <g transform="translate(154 188) rotate(9)">
+      <rect width="53" height="75" rx="5"
+            fill="#A47743" stroke="#493A35" stroke-width="2.5"/>
+      <rect x="5" y="7" width="43" height="62" rx="3"
+            fill="#FFF9EF"/>
+      <rect x="17" y="2" width="19" height="9" rx="3"
+            fill="#C68B58"/>
+      <path d="M12 23 H40 M12 34 H40 M12 45 H32"
+            stroke="#C4B4A3" stroke-width="2.5"
+            stroke-linecap="round"/>
+      <path d="M12 56 L17 61 L26 50"
+            fill="none" stroke="#438C80" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Collector text -->
+  <g transform="translate(245 49)">
+    <rect width="113" height="25" rx="12" fill="#F0DCC1"/>
+    <text x="56" y="17" text-anchor="middle"
+          font-family="Arial,sans-serif" font-size="11"
+          font-weight="700" letter-spacing="1" fill="#93653F">
+      EXTRA ACCESS
+    </text>
+
+    <text x="0" y="64" class="role" fill="#805A3C">COLLECTOR</text>
+    <text x="0" y="96" class="detail">Manages shared room bills.</text>
+
+    <circle cx="6" cy="132" r="4" fill="#C68B58"/>
+    <text x="19" y="137" class="small">Creates and manages bills</text>
+
+    <circle cx="6" cy="165" r="4" fill="#C68B58"/>
+    <text x="19" y="170" class="small">Confirms roommate contributions</text>
+
+    <circle cx="6" cy="198" r="4" fill="#C68B58"/>
+    <text x="19" y="203" class="small">Tracks landlord payments</text>
+  </g>
+</g>
+
+</svg>
