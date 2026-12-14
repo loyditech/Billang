@@ -1,0 +1,192 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="390" viewBox="0 0 1200 390"
+     role="img" aria-labelledby="title desc">
+
+<title id="title">Billang — Shared dorm bills, sorted.</title>
+<desc id="desc">A deep green and ivory Billang banner with a utility bill card and custom electricity house icon.</desc>
+
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#173F3B"/>
+    <stop offset="55%" stop-color="#205E59"/>
+    <stop offset="100%" stop-color="#34796D"/>
+  </linearGradient>
+
+  <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFFDF7"/>
+    <stop offset="100%" stop-color="#F0E9DC"/>
+  </linearGradient>
+
+  <linearGradient id="iconBg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#F2D99F"/>
+    <stop offset="100%" stop-color="#D5AA61"/>
+  </linearGradient>
+
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+    <feDropShadow dx="0" dy="10" stdDeviation="12"
+                  flood-color="#102E2B" flood-opacity=".3"/>
+  </filter>
+</defs>
+
+<!-- BACKGROUND -->
+<rect width="1200" height="390" rx="28" fill="url(#bg)"/>
+
+<!-- ABSTRACT BACKGROUND SHAPES -->
+<circle cx="1110" cy="35" r="235" fill="#FFFFFF" opacity=".045"/>
+<circle cx="1110" cy="35" r="175" fill="none"
+        stroke="#E8D5A6" stroke-width="1.5" opacity=".22"/>
+<circle cx="1110" cy="35" r="135" fill="none"
+        stroke="#FFFFFF" stroke-width="1" opacity=".12"/>
+
+<path d="M0 310 C220 240 380 390 610 315 S980 245 1200 305 V390 H0Z"
+      fill="#102F2D" opacity=".2"/>
+
+<path d="M0 350 C240 290 420 420 670 340 S1000 300 1200 350"
+      fill="none" stroke="#D7B978" stroke-width="2" opacity=".2"/>
+
+<!-- SMALL DECORATIONS -->
+<g fill="#E5C681" opacity=".8">
+  <circle cx="570" cy="65" r="3"/>
+  <circle cx="535" cy="105" r="2"/>
+  <circle cx="1170" cy="270" r="4"/>
+  <path d="M520 250 L525 263 L538 268 L525 273 L520 286 L515 273 L502 268 L515 263Z"/>
+</g>
+
+<!-- BRAND -->
+<g transform="translate(85 88)">
+  <text x="0" y="0"
+        font-family="Arial,sans-serif"
+        font-size="13" font-weight="700"
+        letter-spacing="3" fill="#E5C681">
+    SMART DORM BILL MANAGEMENT
+  </text>
+
+  <text x="-4" y="100"
+        font-family="Arial,sans-serif"
+        font-size="88" font-weight="900"
+        letter-spacing="-5" fill="#FFF9EF">
+    BILLANG
+  </text>
+
+  <text x="3" y="145"
+        font-family="Arial,sans-serif"
+        font-size="27" font-weight="700"
+        fill="#E6EDE4">
+    Shared dorm bills, sorted.
+  </text>
+
+  <!-- FEATURE STRIP -->
+  <g transform="translate(2 185)">
+    <rect width="390" height="43" rx="21.5"
+          fill="#E5C681"/>
+    <text x="195" y="27" text-anchor="middle"
+          font-family="Arial,sans-serif"
+          font-size="13" font-weight="800"
+          letter-spacing="2" fill="#234C43">
+      ESTIMATE  ·  SPLIT  ·  TRACK  ·  SETTLE
+    </text>
+  </g>
+</g>
+
+<!-- BILL SUMMARY CARD -->
+<g transform="translate(625 82)" filter="url(#shadow)">
+  <rect width="260" height="220" rx="23" fill="url(#cardBg)"/>
+
+  <rect x="17" y="17" width="226" height="62"
+        rx="15" fill="#E4EEE5"/>
+
+  <circle cx="48" cy="48" r="17" fill="#D7A94E"/>
+  <path d="M40 48 H56 M48 40 V56"
+        stroke="#FFFFFF" stroke-width="2.5"
+        stroke-linecap="round"/>
+
+  <text x="76" y="43"
+        font-family="Arial,sans-serif"
+        font-size="10" font-weight="700"
+        letter-spacing="1" fill="#829087">
+    SHARED UTILITY BILL
+  </text>
+
+  <text x="76" y="62"
+        font-family="Arial,sans-serif"
+        font-size="15" font-weight="800"
+        fill="#205E59">
+    Room expenses
+  </text>
+
+  <text x="20" y="113"
+        font-family="Arial,sans-serif"
+        font-size="10" font-weight="700"
+        letter-spacing="1" fill="#A08F7E">
+    BILL CHECKLIST
+  </text>
+
+  <g font-family="Arial,sans-serif" font-size="13" fill="#64574B">
+    <circle cx="29" cy="141" r="9" fill="#DCEAE0"/>
+    <path d="M25 141 L28 144 L34 137"
+          fill="none" stroke="#367E75" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="49" y="146">Bill details</text>
+
+    <circle cx="29" cy="174" r="9" fill="#F2E4CE"/>
+    <path d="M25 174 L28 177 L34 170"
+          fill="none" stroke="#A47743" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="49" y="179">Room shares</text>
+
+    <circle cx="29" cy="207" r="9" fill="#EAE1EB"/>
+    <path d="M25 207 L28 210 L34 203"
+          fill="none" stroke="#987486" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="49" y="212">Payment records</text>
+  </g>
+</g>
+
+<!-- CUSTOM BILLANG ICON -->
+<g transform="translate(930 80)" filter="url(#shadow)">
+
+  <circle cx="100" cy="105" r="100" fill="url(#iconBg)"/>
+
+  <circle cx="100" cy="105" r="82"
+          fill="none" stroke="#FFF9EF"
+          stroke-width="2" stroke-dasharray="4 9" opacity=".8"/>
+
+  <!-- HOUSE -->
+  <path d="M42 101 L100 52 L158 101"
+        fill="none" stroke="#205E59"
+        stroke-width="9" stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <path d="M56 96 V157 Q56 165 64 165 H136 Q144 165 144 157 V96"
+        fill="#FFF9EF" stroke="#205E59"
+        stroke-width="7" stroke-linejoin="round"/>
+
+  <!-- DOOR -->
+  <path d="M88 165 V127 Q88 119 96 119 H104 Q112 119 112 127 V165"
+        fill="#E9D3B5" stroke="#A47743" stroke-width="4"/>
+
+  <!-- LIGHTNING -->
+  <path d="M110 77 L91 112 H108 L96 139 L129 98 H111 L124 77Z"
+        fill="#D7A94E" stroke="#A47743"
+        stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- SPARKLES -->
+  <path d="M27 56 L32 68 L44 73 L32 78 L27 90 L22 78 L10 73 L22 68Z"
+        fill="#FFFFFF"/>
+  <path d="M169 131 L173 140 L182 144 L173 148 L169 157 L165 148 L156 144 L165 140Z"
+        fill="#FFFFFF"/>
+
+  <!-- BILL TAG -->
+  <g transform="translate(127 175)">
+    <rect width="72" height="34" rx="17" fill="#205E59"/>
+    <text x="36" y="22" text-anchor="middle"
+          font-family="Arial,sans-serif"
+          font-size="11" font-weight="800"
+          letter-spacing="1" fill="#FFFFFF">
+      BILL+
+    </text>
+  </g>
+</g>
+
+</svg>
