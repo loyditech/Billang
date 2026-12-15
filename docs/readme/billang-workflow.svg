@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="t d">
+<title id="t">The Billang flow</title><desc id="d">Four simple stages: add the bill, split the cost, track payments, and review the receipt.</desc>
+<rect width="1200" height="340" rx="28" fill="#FFF9EF"/>
+<text x="600" y="48" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="3" fill="#A47743">FROM “HOW MUCH DO I OWE?” TO “ALL CLEAR.”</text>
+<text x="600" y="78" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" fill="#78695B">Four small steps keep the whole room on the same page.</text>
+<path d="M235 180H965" stroke="#C8D8CE" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 13"/>
+<g font-family="Arial,sans-serif" text-anchor="middle">
+ <g transform="translate(75 112)"><rect width="220" height="142" rx="22" fill="#E8F2EC" stroke="#28756F" stroke-width="2"/><circle cx="110" cy="45" r="25" fill="#28756F"/><path d="M101 34h18v23h-18zM105 29h10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><text x="110" y="91" fill="#205E59" font-size="18" font-weight="700">01 · ADD THE BILL</text><text x="110" y="116" fill="#756657" font-size="13">Enter utility details</text></g>
+ <g transform="translate(355 112)"><rect width="220" height="142" rx="22" fill="#F8EBD8" stroke="#C68B58" stroke-width="2"/><circle cx="110" cy="45" r="25" fill="#C68B58"/><path d="M99 37h22M99 45h22M99 53h22" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="110" y="91" fill="#805A3C" font-size="18" font-weight="700">02 · SPLIT THE COST</text><text x="110" y="116" fill="#756657" font-size="13">Work out each share</text></g>
+ <g transform="translate(635 112)"><rect width="220" height="142" rx="22" fill="#E9EFF0" stroke="#668A91" stroke-width="2"/><circle cx="110" cy="45" r="25" fill="#668A91"/><path d="M98 45l8 8 16-18" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><text x="110" y="91" fill="#365F66" font-size="18" font-weight="700">03 · TRACK PAYMENTS</text><text x="110" y="116" fill="#756657" font-size="13">Record contributions</text></g>
+ <g transform="translate(915 112)"><rect width="220" height="142" rx="22" fill="#F2E9F0" stroke="#9A718D" stroke-width="2"/><circle cx="110" cy="45" r="25" fill="#9A718D"/><path d="M101 31h18v27h-18zM105 39h10M105 46h10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><text x="110" y="91" fill="#76566F" font-size="18" font-weight="700">04 · REVIEW</text><text x="110" y="116" fill="#756657" font-size="13">Check the final receipt</text></g>
+</g>
+<rect x="265" y="282" width="670" height="34" rx="17" fill="#EAF3ED"/><text x="600" y="304" text-anchor="middle" fill="#28756F" font-family="Arial,sans-serif" font-size="13" font-weight="700">CLEAR DETAILS  ·  FAIR SHARES  ·  FEWER FOLLOW-UP MESSAGES</text>
+</svg>

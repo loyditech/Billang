@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="310" viewBox="0 0 1200 310" role="img" aria-labelledby="t d">
+<title id="t">Paalala ni Billie</title><desc id="d">Billie points to a reminder card highlighting due date, remaining balance, and room role.</desc>
+<rect width="1200" height="310" rx="28" fill="#F3EAF1"/>
+<circle cx="105" cy="155" r="84" fill="#E7D5E2"/>
+<image x="25" y="36" width="170" height="235" preserveAspectRatio="xMidYMid meet" xlink:href="billie-calendar.png"/>
+<g transform="translate(235 62)">
+ <text x="0" y="15" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="3" fill="#9A718D">PAALALA NI BILLIE</text>
+ <text x="0" y="62" font-family="Arial,sans-serif" font-size="34" font-weight="800" fill="#4D3D4A">A friendly nudge, right on time.</text>
+ <text x="0" y="94" font-family="Arial,sans-serif" font-size="17" fill="#756657">Billie helps keep the important bill details in view.</text>
+ <g transform="translate(0 125)" font-family="Arial,sans-serif" font-size="13" font-weight="700">
+  <rect width="205" height="42" rx="21" fill="#fff"/><text x="102" y="26" text-anchor="middle" fill="#76566F">DUE DATE</text>
+  <rect x="220" width="230" height="42" rx="21" fill="#fff"/><text x="335" y="26" text-anchor="middle" fill="#76566F">REMAINING BALANCE</text>
+  <rect x="465" width="175" height="42" rx="21" fill="#fff"/><text x="552" y="26" text-anchor="middle" fill="#76566F">ROOM ROLE</text>
+ </g>
+ <text x="0" y="211" font-family="Arial,sans-serif" font-size="13" fill="#8A7B88">A reminder companion — not another thing to keep track of.</text>
+</g>
+</svg>
