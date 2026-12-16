@@ -29,7 +29,7 @@
 
 </div>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐏𝐑𝐎𝐉𝐄𝐂𝐓 𝐎𝐕𝐄𝐑𝐕𝐈𝐄𝐖 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐏𝐑𝐎𝐉𝐄𝐂𝐓 𝐎𝐕𝐄𝐑𝐕𝐈𝐄𝐖 ✦</h3>
 
 **Billang** is a mobile application designed to make shared dormitory utility expenses easier to organize and understand. It helps student roommates keep track of utility bills, estimate electricity costs from meter readings, divide shared expenses, and monitor contributions in one place.
 
@@ -37,7 +37,7 @@ Instead of relying only on scattered chat messages or manual calculations, Billa
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐓𝐇𝐄 𝐏𝐔𝐑𝐏𝐎𝐒𝐄 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐓𝐇𝐄 𝐏𝐔𝐑𝐏𝐎𝐒𝐄 ✦</h3>
 
 > **Roommates share a space. They should be able to understand the bills, too.**
 
@@ -54,7 +54,7 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐇𝐎𝐖 𝐁𝐈𝐋𝐋𝐀𝐍𝐆 𝐖𝐎𝐑𝐊𝐒 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐇𝐎𝐖 𝐁𝐈𝐋𝐋𝐀𝐍𝐆 𝐖𝐎𝐑𝐊𝐒 ✦</h3>
 
 <p align="center"><i>From the utility bill to a clearer view of everyone's share.</i></p>
 
@@ -64,7 +64,34 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐑𝐎𝐋𝐄𝐒 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐒𝐘𝐒𝐓𝐄𝐌 𝐀𝐑𝐂𝐇𝐈𝐓𝐄𝐂𝐓𝐔𝐑𝐄 ✦</h3>
+
+<p align="center">
+  <i>An overview of how Billang's application and backend services work together.</i>
+</p>
+
+```mermaid
+flowchart LR
+    C(["👤 Collector"]) --> UI
+    R(["👥 Contributor"]) --> UI
+
+    UI["Flutter + Dart<br/>Android Application"]
+
+    UI <-->|Account access| AUTH["Supabase Authentication<br/>Email and Password"]
+
+    UI <-->|Data queries and updates| DB[("PostgreSQL<br/>Row-Level Security")]
+
+    UI --> E["Electricity Estimation<br/>Room Meter Readings"]
+    UI --> S["Bill Splitting<br/>Shared Utility Costs"]
+    UI --> T["Contribution Tracking<br/>Balances and Payments"]
+    UI --> B["Billi<br/>Reminders and Receipts"]
+
+    L(["🏠 Landlord"]) -.->|Existing group chat| C
+```
+
+<br>
+
+<h3 align="center">✦ 𝐑𝐎𝐋𝐄𝐒 ✦</h3>
 
 <p align="center"><i>Different responsibilities, one shared goal.</i></p>
 
@@ -79,7 +106,7 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐅𝐄𝐀𝐓𝐔𝐑𝐄𝐒 &amp; 𝐅𝐔𝐍𝐂𝐓𝐈𝐎𝐍𝐀𝐋𝐈𝐓𝐈𝐄𝐒 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐅𝐄𝐀𝐓𝐔𝐑𝐄𝐒 &amp; 𝐅𝐔𝐍𝐂𝐓𝐈𝐎𝐍𝐀𝐋𝐈𝐓𝐈𝐄𝐒 ✦</h3>
 
 |     | Feature                    | Description                                                                           |
 | :-: | -------------------------- | ------------------------------------------------------------------------------------- |
@@ -95,7 +122,7 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐌𝐄𝐄𝐓 𝐁𝐈𝐋𝐋𝐈 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐌𝐄𝐄𝐓 𝐁𝐈𝐋𝐋𝐈 ✦</h3>
 
 <p align="center">
   <i>A little dorm buddy for the everyday bill routine.</i>
@@ -105,13 +132,11 @@ At its core, Billang is about making shared responsibility easier to manage.
   <img src="docs/readme/billie-wave.png" alt="Billi, Billang's friendly dorm companion" width="220"/>
 </p>
 
-**Billi** is Billang's friendly dorm companion. Through **Paalala ni Billi**, Billi helps make important bill reminders feel more approachable. Reminders can take account of details such as the due date, remaining balance, and whether the user is a collector or contributor.
-
-Billi represents the heart of the app: shared expenses are easier to handle when everyone knows what needs attention.
+**Billi** is Billang's friendly dorm companion. Through **Paalala ni Billi**, Billi helps make important bill reminders feel more approachable. Reminders can take account of details such as the due date, remaining balance, and whether the user is a collector or contributor. Billi represents the heart of the app: shared expenses are easier to handle when everyone knows what needs attention.
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐓𝐄𝐂𝐇𝐍𝐎𝐋𝐎𝐆𝐘 𝐒𝐓𝐀𝐂𝐊 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐓𝐄𝐂𝐇𝐍𝐎𝐋𝐎𝐆𝐘 𝐒𝐓𝐀𝐂𝐊 ✦</h3>
 
 <p align="center"><i>The tools behind the Billang mobile experience.</i></p>
 
@@ -148,7 +173,7 @@ Billi represents the heart of the app: shared expenses are easier to handle when
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐏𝐑𝐎𝐉𝐄𝐂𝐓 𝐒𝐄𝐓𝐔𝐏 ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐏𝐑𝐎𝐉𝐄𝐂𝐓 𝐒𝐄𝐓𝐔𝐏 ✦</h3>
 
 ### 𝐏𝐑𝐄𝐑𝐄𝐐𝐔𝐈𝐒𝐈𝐓𝐄𝐒
 
@@ -208,11 +233,56 @@ flutter analyze
 
 <br>
 
-<h3 align="center">✦ ⋆ ˚｡ 𝐖𝐇𝐘 𝐁𝐈𝐋𝐋𝐀𝐍𝐆? ˚｡ ⋆ ✦</h3>
+<h3 align="center">✦ 𝐖𝐇𝐘 𝐁𝐈𝐋𝐋𝐀𝐍𝐆? ✦</h3>
 
-Dorm life comes with shared responsibilities, and utility bills are one of them. Billang was created to make those responsibilities less confusing by giving roommates a clearer way to understand expenses, contributions, and payment progress.
+Dorm life comes with shared responsibilities, and utility bills are one of them. Billang was created to make those responsibilities less confusing by giving roommates a clearer way to understand expenses, contributions, and payment progress. We believe that managing shared bills should not add unnecessary stress to student life. **With Billang, the numbers become easier to follow, and the responsibility becomes easier to share.**
 
-We believe that managing shared bills should not add unnecessary stress to student life. **With Billang, the numbers become easier to follow, and the responsibility becomes easier to share.**
+
+<br>
+
+<h3 align="center">✦ 𝐌𝐄𝐄𝐓 𝐂𝐈𝐏𝐇𝐄𝐑𝐙 ✦</h3>
+
+
+
+<table align="center" border="0">
+  <tr>
+    <td align="center" width="33%">
+      <b>Kirsten Roan A. Dumlao</b><br><br>
+      <a href="https://github.com/Kirstnnlx">
+        <img src="https://img.shields.io/badge/GitHub-Kirstnnlx-24574F?style=flat&logo=github&logoColor=white" alt="Kirsten's GitHub"/>
+      </a>
+    </td>
+    <td align="center" width="33%">
+      <b>Kishean Carisse B. Auditor</b><br><br>
+      <a href="https://github.com/carissseee">
+        <img src="https://img.shields.io/badge/GitHub-carissseee-24574F?style=flat&logo=github&logoColor=white" alt="Kishean's GitHub"/>
+      </a>
+    </td>
+    <td align="center" width="33%">
+      <b>Geanne Margaret M. Calabia</b><br><br>
+      <a href="https://github.com/ennage">
+        <img src="https://img.shields.io/badge/GitHub-ennage-24574F?style=flat&logo=github&logoColor=white" alt="Geanne's GitHub"/>
+      </a>
+    </td>
+  </tr>
+</table>
+
+<table align="center" border="0" width="66%">
+  <tr>
+    <td align="center" width="50%">
+      <b>Fatima A. Pura</b><br><br>
+      <a href="https://github.com/st-f4tima">
+        <img src="https://img.shields.io/badge/GitHub-st--f4tima-24574F?style=flat&logo=github&logoColor=white" alt="Fatima's GitHub"/>
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <b>Mark John Lloyd L. Ncinas</b><br><br>
+      <a href="https://github.com/loyditech">
+        <img src="https://img.shields.io/badge/GitHub-loyditech-24574F?style=flat&logo=github&logoColor=white" alt="Mark's GitHub"/>
+      </a>
+    </td>
+  </tr>
+</table>
 
 <br><br>
 
