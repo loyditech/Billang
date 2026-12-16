@@ -72,9 +72,19 @@ At its core, Billang is about making shared responsibility easier to manage.
 </p>
 
 ```mermaid
-flowchart TB
+%%{init: {"theme": "base", "themeVariables": {
+    "primaryColor": "transparent",
+    "primaryTextColor": "currentColor",
+    "primaryBorderColor": "currentColor",
+    "lineColor": "currentColor",
+    "secondaryColor": "transparent",
+    "tertiaryColor": "transparent",
+    "clusterBkg": "transparent",
+    "clusterBorder": "currentColor"
+}}}%%
+flowchart LR
     subgraph USERS["USERS"]
-        direction LR
+        direction TB
         C(["👤 Collector"])
         R(["👥 Contributor"])
     end
@@ -83,13 +93,10 @@ flowchart TB
         direction TB
         UI["Flutter + Dart<br/>Android Application"]
 
-        subgraph FEATURES["CORE FEATURES"]
-            direction LR
-            E["Electricity Estimation<br/>Room Meter Readings"]
-            S["Bill Splitting<br/>Shared Utility Costs"]
-            T["Contribution Tracking<br/>Balances and Payments"]
-            B["Billi<br/>Reminders and Receipts"]
-        end
+        E["Electricity Estimation<br/>Room Meter Readings"]
+        S["Bill Splitting<br/>Shared Utility Costs"]
+        T["Contribution Tracking<br/>Balances and Payments"]
+        B["Billi<br/>Reminders and Receipts"]
 
         UI --> E
         UI --> S
@@ -98,13 +105,14 @@ flowchart TB
     end
 
     subgraph BACKEND["SUPABASE BACKEND"]
-        direction LR
+        direction TB
         AUTH["Authentication<br/>Email and Password"]
         DB[("PostgreSQL<br/>Row-Level Security")]
     end
 
     C --> UI
     R --> UI
+
     UI <-->|Account access| AUTH
     UI <-->|Data queries and updates| DB
 
