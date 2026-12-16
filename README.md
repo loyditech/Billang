@@ -73,14 +73,14 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {
-    "primaryColor": "transparent",
-    "primaryTextColor": "currentColor",
-    "primaryBorderColor": "currentColor",
-    "lineColor": "currentColor",
-    "secondaryColor": "transparent",
-    "tertiaryColor": "transparent",
-    "clusterBkg": "transparent",
-    "clusterBorder": "currentColor"
+    "primaryColor": "#FFFFFF",
+    "primaryTextColor": "#000000",
+    "primaryBorderColor": "#000000",
+    "lineColor": "#000000",
+    "secondaryColor": "#FFFFFF",
+    "tertiaryColor": "#FFFFFF",
+    "clusterBkg": "#FFFFFF",
+    "clusterBorder": "#000000"
 }}}%%
 flowchart LR
     subgraph USERS["USERS"]
