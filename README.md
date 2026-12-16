@@ -64,7 +64,6 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 <br>
 
-
 <h3 align="center">✦ 𝐒𝐘𝐒𝐓𝐄𝐌 𝐀𝐑𝐂𝐇𝐈𝐓𝐄𝐂𝐓𝐔𝐑𝐄 ✦</h3>
 
 <p align="center">
@@ -72,42 +71,20 @@ At its core, Billang is about making shared responsibility easier to manage.
 </p>
 
 ```mermaid
-%%{init: {"theme": "default"}}%%
 flowchart LR
-    subgraph USERS["USERS"]
-        direction TB
-        C(["👤 Collector"])
-        R(["👥 Contributor"])
-    end
+    C(["👤 Collector"]) --> UI
+    R(["👥 Contributor"]) --> UI
 
-    subgraph APP["BILLANG APPLICATION"]
-        direction TB
-        UI["Flutter + Dart<br/>Android Application"]
+    UI["Flutter + Dart<br/>Android Application"]
 
-        subgraph FEATURES["CORE FEATURES"]
-            direction TB
-            E["Electricity Estimation<br/>Room Meter Readings"]
-            S["Bill Splitting<br/>Shared Utility Costs"]
-            T["Contribution Tracking<br/>Balances and Payments"]
-            B["Billi<br/>Reminders and Receipts"]
-        end
+    UI <-->|Account access| AUTH["Supabase Authentication<br/>Email and Password"]
 
-        UI --> E
-        UI --> S
-        UI --> T
-        UI --> B
-    end
+    UI <-->|Data queries and updates| DB[("PostgreSQL<br/>Row-Level Security")]
 
-    subgraph BACKEND["SUPABASE BACKEND"]
-        direction TB
-        AUTH["Authentication<br/>Email and Password"]
-        DB[("PostgreSQL<br/>Row-Level Security")]
-    end
-
-    C --> UI
-    R --> UI
-    UI <-->|Account access| AUTH
-    UI <-->|Data queries and updates| DB
+    UI --> E["Electricity Estimation<br/>Room Meter Readings"]
+    UI --> S["Bill Splitting<br/>Shared Utility Costs"]
+    UI --> T["Contribution Tracking<br/>Balances and Payments"]
+    UI --> B["Billi<br/>Reminders and Receipts"]
 
     L(["🏠 Landlord"]) -.->|Existing group chat| C
 ```
