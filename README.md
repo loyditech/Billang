@@ -72,16 +72,7 @@ At its core, Billang is about making shared responsibility easier to manage.
 </p>
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {
-    "primaryColor": "#FFFFFF",
-    "primaryTextColor": "#000000",
-    "primaryBorderColor": "#000000",
-    "lineColor": "#000000",
-    "secondaryColor": "#FFFFFF",
-    "tertiaryColor": "#FFFFFF",
-    "clusterBkg": "#FFFFFF",
-    "clusterBorder": "#000000"
-}}}%%
+%%{init: {"theme": "default"}}%%
 flowchart LR
     subgraph USERS["USERS"]
         direction TB
@@ -93,10 +84,13 @@ flowchart LR
         direction TB
         UI["Flutter + Dart<br/>Android Application"]
 
-        E["Electricity Estimation<br/>Room Meter Readings"]
-        S["Bill Splitting<br/>Shared Utility Costs"]
-        T["Contribution Tracking<br/>Balances and Payments"]
-        B["Billi<br/>Reminders and Receipts"]
+        subgraph FEATURES["CORE FEATURES"]
+            direction TB
+            E["Electricity Estimation<br/>Room Meter Readings"]
+            S["Bill Splitting<br/>Shared Utility Costs"]
+            T["Contribution Tracking<br/>Balances and Payments"]
+            B["Billi<br/>Reminders and Receipts"]
+        end
 
         UI --> E
         UI --> S
@@ -112,7 +106,6 @@ flowchart LR
 
     C --> UI
     R --> UI
-
     UI <-->|Account access| AUTH
     UI <-->|Data queries and updates| DB
 
