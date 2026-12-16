@@ -64,6 +64,7 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 <br>
 
+
 <h3 align="center">✦ 𝐒𝐘𝐒𝐓𝐄𝐌 𝐀𝐑𝐂𝐇𝐈𝐓𝐄𝐂𝐓𝐔𝐑𝐄 ✦</h3>
 
 <p align="center">
@@ -72,53 +73,42 @@ At its core, Billang is about making shared responsibility easier to manage.
 
 ```mermaid
 flowchart TB
-    subgraph USERS["DORMITORY USERS"]
-        C["Collector"]
-        R["Contributor"]
+    subgraph USERS["USERS"]
+        direction LR
+        C(["👤 Collector"])
+        R(["👥 Contributor"])
     end
 
     subgraph APP["BILLANG APPLICATION"]
-        UI["Flutter & Dart<br/>Android Interface"]
-        AUTH["Account Access"]
-        BILL["Utility Bill Management"]
-        EST["Electricity Estimation"]
-        SPLIT["Bill Splitting"]
-        TRACK["Contribution Tracking"]
-        REM["Paalala ni Billi<br/>Reminders & Receipts"]
+        direction TB
+        UI["Flutter + Dart<br/>Android Application"]
+
+        subgraph FEATURES["CORE FEATURES"]
+            direction LR
+            E["Electricity Estimation<br/>Room Meter Readings"]
+            S["Bill Splitting<br/>Shared Utility Costs"]
+            T["Contribution Tracking<br/>Balances and Payments"]
+            B["Billi<br/>Reminders and Receipts"]
+        end
+
+        UI --> E
+        UI --> S
+        UI --> T
+        UI --> B
     end
 
     subgraph BACKEND["SUPABASE BACKEND"]
-        SA["Supabase Authentication"]
-        DB[("PostgreSQL Database")]
-        RLS["Row-Level Security"]
+        direction LR
+        AUTH["Authentication<br/>Email and Password"]
+        DB[("PostgreSQL<br/>Row-Level Security")]
     end
 
     C --> UI
     R --> UI
+    UI <-->|Account access| AUTH
+    UI <-->|Data queries and updates| DB
 
-    UI --> AUTH
-    UI --> BILL
-    BILL --> EST
-    BILL --> SPLIT
-    BILL --> TRACK
-    BILL --> REM
-
-    AUTH <--> SA
-    BILL <--> DB
-    EST <--> DB
-    SPLIT <--> DB
-    TRACK <--> DB
-    REM <--> DB
-    DB --- RLS
-
-    LANDLORD["Landlord"] -. "Existing group chat" .- C
-
-    classDef users fill:#E8EDE4,stroke:#A9BDA8,color:#244D46
-    classDef app fill:#DDEAE2,stroke:#7D9D8C,color:#244D46
-    classDef backend fill:#F2E8D5,stroke:#C5A875,color:#5B4931
-    class C,R users
-    class UI,AUTH,BILL,EST,SPLIT,TRACK,REM app
-    class SA,DB,RLS backend
+    L(["🏠 Landlord"]) -.->|Existing group chat| C
 ```
 
 <br>
